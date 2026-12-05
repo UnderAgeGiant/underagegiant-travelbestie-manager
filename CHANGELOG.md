@@ -3,6 +3,9 @@
 One line per PR merged to `main` (which Vercel deploys to production), newest first, grouped by merge month.
 **Every PR adds its own line** under the current month's heading (create the heading if it is missing), in the form `- <PR title> (#<number>)`.
 
+## 2026-12
+- feat(data): Caribbean cities in registries and cost tables (#TBD)
+
 ## 2026-11
 - feat(referrals): referral Tokens for invited friends (#107)
 - feat(ai): simple one-step AI plan flow (#106)
