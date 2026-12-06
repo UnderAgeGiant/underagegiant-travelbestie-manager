@@ -4,6 +4,7 @@ One line per PR merged to `main` (which Vercel deploys to production), newest fi
 **Every PR adds its own line** under the current month's heading (create the heading if it is missing), in the form `- <PR title> (#<number>)`.
 
 ## 2026-12
+- feat(auth): verify Turnstile tokens server-side (#109)
 - feat(data): Caribbean cities in registries and cost tables (#108)
 
 ## 2026-11
