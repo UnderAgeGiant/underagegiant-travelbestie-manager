@@ -25,6 +25,7 @@ import { generateProfileOtpMiddleware }    from '../middleware/auth/generate-pro
 import { verifyProfileOtpMiddleware }      from '../middleware/auth/verify-profile-otp.middleware';
 import { generateResetOtpMiddleware }      from '../middleware/auth/generate-reset-otp.middleware';
 import { verifyResetOtpMiddleware }        from '../middleware/auth/verify-reset-otp.middleware';
+import { verifyTurnstile }                 from '../middleware/auth/verify-turnstile.middleware';
 import { logCtaEvent }                     from '../lib/log-event';
 import { aliasAnonymousUser }              from '../middleware/auth/alias-anonymous-user.middleware';
 import { validateRefreshTokenMiddleware }  from '../middleware/auth/validate-refresh-token.middleware';
@@ -46,6 +47,7 @@ export function createAuthRouter(user: UserController, highlightRepo: IHighlight
   router.post('/request-otp',
     rateLimitMiddleware({ keyPrefix: 'rl:req-otp', windowSeconds: 900, maxRequests: 5 }),
     validateBody(requestOtpSchema),
+    verifyTurnstile,
     user.findByEmail,
     checkEmailAvailable,
     generateOtpMiddleware,
@@ -84,6 +86,7 @@ export function createAuthRouter(user: UserController, highlightRepo: IHighlight
       maxRequests: 10,
       getKey: req => `${req.ip ?? 'unknown'}:${String(req.body.email ?? '').toLowerCase()}`,
     }),
+    verifyTurnstile,
     user.findByEmail,
     verifyPasswordMiddleware,
     signTokenMiddleware,

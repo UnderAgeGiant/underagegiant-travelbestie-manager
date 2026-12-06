@@ -7,7 +7,10 @@ const password = z.string().min(6).max(200);
 const otp      = z.string().trim().regex(/^\d{6}$/, 'otp must be a 6-digit code');
 const name     = z.string().trim().min(1).max(100);
 
-export const requestOtpSchema = z.object({ email });
+// F88: validateBody drops unknown keys, so the captcha token must be declared to reach verifyTurnstile.
+const turnstileToken = z.string().max(2048).optional();
+
+export const requestOtpSchema = z.object({ email, turnstileToken });
 
 // F81 (contracts §1.2): a malformed code or channel is dropped, never a 400 — the registration must not fail over it.
 export const registerSchema = z.object({
@@ -16,7 +19,7 @@ export const registerSchema = z.object({
   referralChannel: z.enum(['link', 'shared_plan', 'card']).optional().catch(undefined),
 });
 
-export const loginSchema = z.object({ email, password: z.string().min(1).max(200) });
+export const loginSchema = z.object({ email, password: z.string().min(1).max(200), turnstileToken });
 
 export const requestProfileOtpSchema = z.object({ newEmail: email });
 
