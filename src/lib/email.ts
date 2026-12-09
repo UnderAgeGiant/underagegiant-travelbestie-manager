@@ -3,6 +3,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { logger } from './logger';
 import { escapeHtml } from './escape-html';
+import type { DataDeletionRequest } from '../schemas/data-deletion.schemas';
 
 const TEMPLATE_PATH = path.join(__dirname, '..', 'templates', 'Welcome-Email.html');
 
@@ -126,14 +127,6 @@ export async function sendCollaboratorInviteEmail(toEmail: string, inviterName: 
 
   logger.info({ msg: 'collaborator invite email sent', email: toEmail });
 }
-
-export type DataDeletionRequest = {
-  email: string;
-  username?: string;
-  instagramUsername?: string;
-  scope: 'account' | 'instagram';
-  comments?: string;
-};
 
 const DELETION_SCOPE_LABEL: Record<DataDeletionRequest['scope'], string> = {
   account: 'Toda la cuenta',
