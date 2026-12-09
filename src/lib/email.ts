@@ -2,6 +2,8 @@ import nodemailer from 'nodemailer';
 import * as fs from 'fs';
 import * as path from 'path';
 import { logger } from './logger';
+import { escapeHtml } from './escape-html';
+import type { DataDeletionRequest } from '../schemas/data-deletion.schemas';
 
 const TEMPLATE_PATH = path.join(__dirname, '..', 'templates', 'Welcome-Email.html');
 
@@ -124,4 +126,39 @@ export async function sendCollaboratorInviteEmail(toEmail: string, inviterName: 
   });
 
   logger.info({ msg: 'collaborator invite email sent', email: toEmail });
+}
+
+const DELETION_SCOPE_LABEL: Record<DataDeletionRequest['scope'], string> = {
+  account: 'Toda la cuenta',
+  instagram: 'Solo datos de Instagram',
+};
+
+/** F89: emails one data-deletion request to the owner's inbox (DATA_DELETION_INBOX, never in code).
+ *  Throws when the inbox is unset; transport errors propagate. */
+export async function sendDataDeletionRequestEmail(req: DataDeletionRequest): Promise<void> {
+  const inbox = process.env.DATA_DELETION_INBOX;
+  if (!inbox) throw new Error('DATA_DELETION_INBOX is not set');
+
+  const received = new Date().toLocaleString('es-CL', { timeZone: 'America/Santiago' });
+  const rows: [string, string][] = [
+    ['Email', req.email],
+    ['Usuario Tripilove', req.username ?? '—'],
+    ['Usuario Instagram', req.instagramUsername ?? '—'],
+    ['Alcance', DELETION_SCOPE_LABEL[req.scope]],
+    ['Comentarios', req.comments ?? '—'],
+    ['Recibida', `${received} (America/Santiago)`],
+  ];
+  const html = `<table cellpadding="6" style="border-collapse:collapse;font-family:sans-serif;font-size:14px">${
+    rows.map(([k, v]) => `<tr><th align="left" valign="top">${k}</th><td style="white-space:pre-wrap">${escapeHtml(v)}</td></tr>`).join('')
+  }</table>`;
+
+  await createTransport().sendMail({
+    from: process.env.EMAIL_FROM ?? process.env.EMAIL_USER,
+    to: inbox,
+    replyTo: req.email,
+    subject: `Solicitud de eliminación de datos — ${req.scope}`,
+    html,
+  });
+
+  logger.info({ msg: 'data deletion request email sent', scope: req.scope });
 }

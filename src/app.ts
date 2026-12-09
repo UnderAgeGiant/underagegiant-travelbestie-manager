@@ -31,6 +31,7 @@ import { createHighlightsRouter }      from './routes/highlights.routes';
 import { createWeatherRouter }         from './routes/weather.routes';
 import { createFxRouter }               from './routes/fx.routes';
 import { createSeoRouter }             from './routes/seo.routes';
+import { createDataDeletionRouter }    from './routes/data-deletion.routes';
 import { createTrophiesRouter }        from './routes/trophies.routes';
 import { createRankingsRouter }       from './routes/rankings.routes';
 import { createGameRouter }           from './routes/game.routes';
@@ -105,6 +106,7 @@ app.use('/weather', createWeatherRouter(weatherController));
 app.use('/referrals', createReferralsRouter(referralController));
 app.use('/fx',      createFxRouter(fxController));
 app.use('/seo',     createSeoRouter(tripController));
+app.use('/data-deletion-requests', createDataDeletionRouter());
 
 app.use(notFound);
 app.use(errorHandler);
