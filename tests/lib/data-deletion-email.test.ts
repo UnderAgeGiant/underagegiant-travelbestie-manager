@@ -17,6 +17,7 @@ describe('sendDataDeletionRequestEmail', () => {
       subject: 'Solicitud de eliminación de datos — instagram',
     }));
     expect(mockSendMail.mock.calls[0][0].html).toContain('Solo datos de Instagram');
+    expect(mockSendMail.mock.calls[0][0].text).toContain('Alcance: Solo datos de Instagram');
   });
 
   it('escapes every user value', async () => {
