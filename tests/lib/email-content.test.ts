@@ -26,3 +26,34 @@ describe('email content: escaping', () => {
     expect(html).toContain('cap&lt;1&gt;');
   });
 });
+
+describe('email content: plain-text parts and subjects', () => {
+  it('OTP: plain subject, code in the text part', async () => {
+    await sendOtpEmail('a@b.cl', '123456');
+    const m = mockSendMail.mock.calls[0][0];
+    expect(m.subject).toBe('Tu código de verificación de Tripilove');
+    expect(m.text).toContain('123456');
+  });
+
+  it('every user email has a text part, no emoji and no "Karma" in the subject', async () => {
+    await sendOtpEmail('a@b.cl', '1');
+    await sendWelcomeEmail('a@b.cl', 'Ana');
+    await sendKarmaConfirmationEmail('a@b.cl', 'Ana', 10, 'Pack', '1000', 'CLP', 'c1', 20);
+    await sendCollaboratorInviteEmail('a@b.cl', 'Ana', 'Viaje');
+    for (const [m] of mockSendMail.mock.calls) {
+      expect(m.text?.length).toBeGreaterThan(20);
+      expect(m.subject).not.toMatch(/\p{Extended_Pictographic}/u);
+      expect(`${m.subject}\n${m.text}`).not.toMatch(/karma/i);
+    }
+    expect(mockSendMail.mock.calls[2][0].subject).toBe('Compraste 10 Token en Tripilove');
+  });
+
+  it('raw values in subject and text, single-line subject', async () => {
+    await sendCollaboratorInviteEmail('a@b.cl', "O'Brien\r\nBcc: x@evil.example", 'Viaje & más');
+    const m = mockSendMail.mock.calls[0][0];
+    expect(m.subject).not.toMatch(/[\r\n]/);
+    expect(m.subject).toContain("O'Brien");
+    expect(m.text).toContain('"Viaje & más"');
+    expect(m.text).not.toContain('&amp;');
+  });
+});

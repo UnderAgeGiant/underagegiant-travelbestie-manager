@@ -17,6 +17,11 @@ function loadTemplate(userName: string): string {
   return fill(html, { user_name: userName });
 }
 
+/** Collapses line breaks so a user value can't add mail headers through the subject. */
+function oneLine(s: string): string {
+  return s.replace(/[\r\n]+/g, ' ');
+}
+
 function createTransport() {
   return nodemailer.createTransport({
     host: process.env.EMAIL_HOST,
@@ -79,8 +84,11 @@ export async function sendKarmaConfirmationEmail(
   await transporter.sendMail({
     from:    process.env.EMAIL_FROM ?? process.env.EMAIL_USER,
     to:      toEmail,
-    subject: `✨ ¡Compraste ${karmaAmount} Karma en Tripilove!`,
+    subject: `Compraste ${karmaAmount} Token en Tripilove`,
     html,
+    text: `¡Hola ${userName}!\n\nTu pago fue confirmado: sumamos ${karmaAmount} Token a tu cuenta. Tu nuevo saldo es ${newBalance} Token.\n\n`
+      + `Paquete: ${packageLabel}\nTotal cobrado: ${currency} ${amount}\nFecha: ${purchaseDate}\nID de transacción: ${captureId}\n\n`
+      + 'Tripilove · https://tripilove.com',
   });
 
   logger.info({ msg: 'karma confirmation email sent', email: toEmail, karmaAmount });
@@ -92,8 +100,10 @@ export async function sendOtpEmail(toEmail: string, otpCode: string): Promise<vo
   await transporter.sendMail({
     from: process.env.EMAIL_FROM ?? process.env.EMAIL_USER,
     to:   toEmail,
-    subject: '🔑 Tu código de verificación — Tripilove',
+    subject: 'Tu código de verificación de Tripilove',
     html,
+    text: `Tu código de verificación de Tripilove es: ${otpCode}\n\nCaduca en 5 minutos. Nunca compartas este código con nadie.\n\n`
+      + 'Si no lo pediste, ignora este mensaje.\n\nTripilove · https://tripilove.com',
   });
   logger.info({ msg: 'OTP email sent', email: toEmail });
 }
@@ -105,8 +115,10 @@ export async function sendWelcomeEmail(toEmail: string, userName: string): Promi
   await transporter.sendMail({
     from: process.env.EMAIL_FROM ?? process.env.EMAIL_USER,
     to: toEmail,
-    subject: '¡Bienvenido a Tripilove! ✈️',
+    subject: 'Te damos la bienvenida a Tripilove',
     html,
+    text: `¡Hola ${userName}!\n\nTu cuenta de Tripilove está lista. Empiezas con 10 Token gratis para guardar y compartir viajes.\n\n`
+      + 'Empieza a planificar: https://tripilove.com\n\nTripilove · https://tripilove.com/privacy',
   });
 
   logger.info({ msg: 'welcome email sent', email: toEmail });
@@ -119,8 +131,11 @@ export async function sendCollaboratorInviteEmail(toEmail: string, inviterName: 
   await transporter.sendMail({
     from: process.env.EMAIL_FROM ?? process.env.EMAIL_USER,
     to: toEmail,
-    subject: `🤝 ${inviterName} te invitó a colaborar en un viaje — Tripilove`,
+    subject: `${oneLine(inviterName)} te invitó a colaborar en un viaje en Tripilove`,
     html,
+    text: `¡Hola!\n\n${inviterName} te agregó como colaborador del viaje "${tripTitle}" en Tripilove.\n\n`
+      + 'Inicia sesión y busca el viaje en "Mis viajes" → "Invitaciones pendientes" para aceptar: https://tripilove.com\n\n'
+      + 'Tripilove · https://tripilove.com',
   });
 
   logger.info({ msg: 'collaborator invite email sent', email: toEmail });
@@ -156,6 +171,7 @@ export async function sendDataDeletionRequestEmail(req: DataDeletionRequest): Pr
     replyTo: req.email,
     subject: `Solicitud de eliminación de datos — ${req.scope}`,
     html,
+    text: rows.map(([k, v]) => `${k}: ${v}`).join('\n'),
   });
 
   logger.info({ msg: 'data deletion request email sent', scope: req.scope });
