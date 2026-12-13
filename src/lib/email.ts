@@ -5,11 +5,16 @@ import { logger } from './logger';
 import { escapeHtml } from './escape-html';
 import type { DataDeletionRequest } from '../schemas/data-deletion.schemas';
 
+/** Replaces `{key}` placeholders with HTML-escaped values (function replacer: no `$&` expansion). */
+function fill(html: string, values: Record<string, string>): string {
+  return html.replace(/\{([a-z_]+)\}/g, (m, key: string) => (key in values ? escapeHtml(values[key]) : m));
+}
+
 const TEMPLATE_PATH = path.join(__dirname, '..', 'templates', 'Welcome-Email.html');
 
 function loadTemplate(userName: string): string {
   const html = fs.readFileSync(TEMPLATE_PATH, 'utf-8');
-  return html.replace(/\{user_name\}/g, userName);
+  return fill(html, { user_name: userName });
 }
 
 function createTransport() {
@@ -32,14 +37,12 @@ const COLLABORATOR_INVITE_TEMPLATE_PATH = path.join(__dirname, '..', 'templates'
 
 function loadCollaboratorInviteTemplate(inviterName: string, tripTitle: string): string {
   const html = fs.readFileSync(COLLABORATOR_INVITE_TEMPLATE_PATH, 'utf-8');
-  return html
-    .replace(/\{inviter_name\}/g, inviterName)
-    .replace(/\{trip_title\}/g,   tripTitle);
+  return fill(html, { inviter_name: inviterName, trip_title: tripTitle });
 }
 
 function loadOtpTemplate(otpCode: string): string {
   const html = fs.readFileSync(OTP_TEMPLATE_PATH, 'utf-8');
-  return html.replace(/\{otp_code\}/g, otpCode);
+  return fill(html, { otp_code: otpCode });
 }
 
 function loadKarmaTemplate(
@@ -53,15 +56,10 @@ function loadKarmaTemplate(
   newBalance: number,
 ): string {
   const html = fs.readFileSync(KARMA_CONFIRMATION_TEMPLATE_PATH, 'utf-8');
-  return html
-    .replace(/\{user_name\}/g,     userName)
-    .replace(/\{karma_amount\}/g,  String(karmaAmount))
-    .replace(/\{package_label\}/g, packageLabel)
-    .replace(/\{amount\}/g,        amount)
-    .replace(/\{currency\}/g,      currency)
-    .replace(/\{capture_id\}/g,    captureId)
-    .replace(/\{purchase_date\}/g, purchaseDate)
-    .replace(/\{new_balance\}/g,   String(newBalance));
+  return fill(html, {
+    user_name: userName, karma_amount: String(karmaAmount), package_label: packageLabel, amount,
+    currency, capture_id: captureId, purchase_date: purchaseDate, new_balance: String(newBalance),
+  });
 }
 
 export async function sendKarmaConfirmationEmail(
