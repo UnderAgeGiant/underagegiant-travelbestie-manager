@@ -57,3 +57,23 @@ describe('email content: plain-text parts and subjects', () => {
     expect(m.text).not.toContain('&amp;');
   });
 });
+
+describe('email content: links and OTP copy', () => {
+  it('no dead links or leftover placeholders in any user email', async () => {
+    await sendOtpEmail('a@b.cl', '1');
+    await sendWelcomeEmail('a@b.cl', 'Ana');
+    await sendKarmaConfirmationEmail('a@b.cl', 'Ana', 10, 'Pack', '1000', 'CLP', 'c1', 20);
+    await sendCollaboratorInviteEmail('a@b.cl', 'Ana', 'Viaje');
+    for (const [m] of mockSendMail.mock.calls) {
+      expect(m.html).not.toContain('href="#"');
+      expect(m.html).not.toMatch(/\{[a-z_]+\}/);
+      expect(m.html).toContain('https://tripilove.com/privacy');
+      expect(m.html).not.toMatch(/Cancelar suscripción|Centro de ayuda/);
+    }
+  });
+
+  it('OTP copy fits sign-up, email change and password reset', async () => {
+    await sendOtpEmail('a@b.cl', '1');
+    expect(mockSendMail.mock.calls[0][0].html).not.toMatch(/registrarte|activar tu cuenta|creaste una cuenta/);
+  });
+});
