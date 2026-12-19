@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { isGoogleMapsUrl } from '../lib/maps-url';
+import { isGoogleMapsUrl, normalizeLodgingUrl } from '../lib/maps-url';
 
 // Loose-but-bounded shapes for nested trip data. The repository owns the exact
 // domain conversion (dd/mm/yyyy etc.); here we only guard structure + bounds so a
@@ -25,6 +25,9 @@ const plannedAttraction = z.object({
   }
 });
 
+// N-6: http(s) only; see normalizeLodgingUrl.
+const lodgingUrl = z.string().max(2000).transform(normalizeLodgingUrl);
+
 const tripStop = z.object({
   cityId:   z.string().min(1).max(120),
   checkIn:  z.string().max(10),
@@ -32,7 +35,7 @@ const tripStop = z.object({
   selectedAttractions: z.array(plannedAttraction).max(500),
   lodging: z.object({
     name: z.string().max(200),
-    url: z.string().max(2000),
+    url: lodgingUrl,
     address: z.string().max(500).nullable().optional(),
     notes: z.string().max(2000).nullable().optional(),
   }).optional(),
@@ -75,4 +78,8 @@ export const createTripSchema = z.object({
 // PUT validates only the cost settings it can write; the rest of the body keeps its existing (unvalidated) behaviour.
 export const updateTripSchema = z.object({
   costSettings: costSettingsSchema.optional(),
+  // Only the lodging link is normalised here; the other stop fields keep their unvalidated PUT behaviour.
+  stops: z.array(z.object({
+    lodging: z.object({ url: lodgingUrl.optional() }).passthrough().nullish(),
+  }).passthrough()).optional(),
 }).passthrough();

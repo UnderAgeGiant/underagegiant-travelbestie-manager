@@ -5,7 +5,7 @@ jest.mock('../src/lib/redis', () => ({
 import request from 'supertest';
 import express from 'express';
 import { z } from 'zod';
-import { createTripSchema } from '../src/schemas/trip.schemas';
+import { createTripSchema, updateTripSchema } from '../src/schemas/trip.schemas';
 import { aiSuggestSchema, aiPlanSchema, aiSuggestAttractionsSchema, suggestCompanionSchema } from '../src/schemas/ai.schemas';
 import { createOrderSchema } from '../src/schemas/karma.schemas';
 import { validateBody } from '../src/middleware/validate-body.middleware';
@@ -159,5 +159,29 @@ describe('trip/ai/karma schemas', () => {
       expect((await post({ activityType: t, title: 'x' })).status).toBe(400));
     it.each(['javascript:alert(1)', 'https://google.com.evil.io/maps', 'http://maps.google.com'])('rejects mapsUrl %s', async u =>
       expect((await post({ activityType: 'walk', title: 'x', mapsUrl: u })).status).toBe(400));
+  });
+
+  // N-6: the lodging link is a hyperlink on the public shared page and in the Excel export
+  describe('lodging.url scheme (N-6)', () => {
+    const stop = (url: string) => ({ cityId: 'paris', checkIn: '01/01/2027', checkOut: '03/01/2027', selectedAttractions: [], lodging: { name: 'Hotel', url } });
+    it.each([
+      ['javascript:alert(1)', ''],
+      ['www.booking.com/x', 'https://www.booking.com/x'],
+    ])('createTripSchema normalises %j → %j', (input, out) => {
+      const parsed = createTripSchema.parse({ title: 'T', stops: [stop(input)] });
+      expect(parsed.stops[0].lodging?.url).toBe(out);
+    });
+    it.each([
+      ['javascript:alert(1)', ''],
+      ['www.booking.com/x', 'https://www.booking.com/x'],
+    ])('updateTripSchema normalises %j → %j and keeps the other stop fields', (input, out) => {
+      const parsed = updateTripSchema.parse({ title: 'T', stops: [stop(input)] }) as any;
+      expect(parsed.stops[0].lodging.url).toBe(out);
+      expect(parsed.stops[0].lodging.name).toBe('Hotel');
+      expect(parsed.stops[0].cityId).toBe('paris');
+    });
+    it('updateTripSchema still accepts a body without stops', () => {
+      expect(updateTripSchema.safeParse({ title: 'T' }).success).toBe(true);
+    });
   });
 });
