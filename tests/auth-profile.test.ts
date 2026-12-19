@@ -22,6 +22,7 @@ jest.mock('../src/lib/redis', () => ({
     get:  jest.fn().mockResolvedValue(null),
     del:  jest.fn().mockResolvedValue(1),
     incr: jest.fn().mockResolvedValue(1),
+    expire: jest.fn().mockResolvedValue(1),
   },
 }));
 
@@ -258,6 +259,35 @@ describe('PUT /auth/profile — email change', () => {
       .send({ newEmail: 'both@example.com', otp: '654321', currentPassword: 'OldPass123', newPassword: 'NewPass456' });
     expect(res.status).toBe(200);
     expect(res.body.user.email).toBe('both@example.com');
+  });
+
+  // N-5: wrong codes are capped per address, like the reset flow
+  it('locks profile OTP verification after 5 failures', async () => {
+    mockRedis.get.mockResolvedValue(JSON.stringify({ code: '111111' }));
+    mockRedis.incr.mockResolvedValueOnce(6);
+    const res = await request(buildApp()).put('/auth/profile')
+      .send({ newEmail: 'updated@example.com', otp: '999999', currentPassword: 'OldPass123' });
+    expect(res.status).toBe(429);
+    expect(res.body.error).toBe('Demasiados intentos. Solicita un nuevo código más tarde.');
+    expect(mockRedis.incr).toHaveBeenCalledWith('otp:attempts:profile:updated@example.com');
+    expect(mockSendOtpEmail).not.toHaveBeenCalled();
+  });
+
+  it('still renews the profile code on the first wrong attempts', async () => {
+    mockRedis.get.mockResolvedValue(JSON.stringify({ code: '111111' }));
+    mockRedis.incr.mockResolvedValueOnce(1);
+    const res = await request(buildApp()).put('/auth/profile')
+      .send({ newEmail: 'updated@example.com', otp: '999999', currentPassword: 'OldPass123' });
+    expect(res.status).toBe(400);
+    expect(mockSendOtpEmail).toHaveBeenCalledTimes(1);
+  });
+
+  it('clears the profile attempt counter on a correct code', async () => {
+    mockRedis.get.mockResolvedValue(JSON.stringify({ code: '654321' }));
+    const res = await request(buildApp()).put('/auth/profile')
+      .send({ newEmail: 'updated@example.com', otp: '654321', currentPassword: 'OldPass123' });
+    expect(res.status).toBe(200);
+    expect(mockRedis.del).toHaveBeenCalledWith('otp:attempts:profile:updated@example.com');
   });
 });
 

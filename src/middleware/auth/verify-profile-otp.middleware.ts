@@ -1,6 +1,8 @@
 import { Request, Response, NextFunction } from 'express';
 import { getStoredOtpCodeFor, generateOtpCode, storeOtpFor, deleteOtpFor } from '../../lib/otp';
+import { registerFailedAttempt, clearAttempts } from '../../lib/otp-attempts';
 import { sendOtpEmail } from '../../lib/email';
+import { respondError } from '../../lib/respond-error';
 import { logger } from '../../lib/logger';
 
 export async function verifyProfileOtpMiddleware(
@@ -23,6 +25,12 @@ export async function verifyProfileOtpMiddleware(
       return;
     }
     if (storedCode !== otp) {
+      const locked = await registerFailedAttempt('profile', newEmail);
+      if (locked) {
+        logger.warn({ msg: 'Profile OTP attempt limit reached', flowId: req.flowId, newEmail });
+        respondError(req, res, 429, { error: 'Demasiados intentos. Solicita un nuevo código más tarde.' });
+        return;
+      }
       const newCode = generateOtpCode();
       await storeOtpFor('profile', newEmail, newCode);
       await sendOtpEmail(newEmail, newCode);
@@ -31,6 +39,7 @@ export async function verifyProfileOtpMiddleware(
       return;
     }
     await deleteOtpFor('profile', newEmail);
+    await clearAttempts('profile', newEmail);
     next();
   } catch (err) {
     logger.error({ msg: 'Profile OTP verification error', flowId: req.flowId, newEmail, err });

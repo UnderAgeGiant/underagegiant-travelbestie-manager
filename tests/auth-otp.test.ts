@@ -177,6 +177,35 @@ describe('POST /auth/register (with OTP)', () => {
     );
   });
 
+  // N-5: wrong codes are capped per address, like the reset flow
+  it('locks register OTP verification after 5 failures', async () => {
+    mockRedis.get.mockResolvedValue(JSON.stringify({ code: '111111' }));
+    mockRedis.incr.mockResolvedValueOnce(6);
+    const res = await request(buildApp()).post('/auth/register')
+      .send({ name: 'X', email: 'x@test.com', password: 'pass1234', otp: '999999' });
+    expect(res.status).toBe(429);
+    expect(res.body.error).toBe('Demasiados intentos. Solicita un nuevo código más tarde.');
+    expect(mockRedis.incr).toHaveBeenCalledWith('otp:attempts:register:x@test.com');
+    expect(mockSendOtpEmail).not.toHaveBeenCalled();
+  });
+
+  it('still renews the code on the first wrong attempts', async () => {
+    mockRedis.get.mockResolvedValue(JSON.stringify({ code: '111111' }));
+    mockRedis.incr.mockResolvedValueOnce(1);
+    const res = await request(buildApp()).post('/auth/register')
+      .send({ name: 'X', email: 'x@test.com', password: 'pass1234', otp: '999999' });
+    expect(res.status).toBe(400);
+    expect(mockSendOtpEmail).toHaveBeenCalledTimes(1);
+  });
+
+  it('clears the attempt counter on a correct code', async () => {
+    mockRedis.get.mockResolvedValue(JSON.stringify({ code: '654321' }));
+    const res = await request(buildApp()).post('/auth/register')
+      .send({ name: 'Y', email: 'y@test.com', password: 'pass1234', otp: '654321' });
+    expect(res.status).toBe(201);
+    expect(mockRedis.del).toHaveBeenCalledWith('otp:attempts:register:y@test.com');
+  });
+
   it('returns 400 when otp field is missing', async () => {
     const res = await request(buildApp())
       .post('/auth/register')
