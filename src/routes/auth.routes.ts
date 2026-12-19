@@ -15,6 +15,7 @@ import { signTokenMiddleware } from '../middleware/auth/sign-token.middleware';
 import { sendWelcomeEmailMiddleware } from '../middleware/auth/send-welcome-email.middleware';
 import { respond } from '../middleware/respond.middleware';
 import { rateLimitMiddleware }   from '../middleware/rate-limit.middleware';
+import { OTP_EMAIL_CAP }         from '../lib/otp-email-cap';
 import { generateOtpMiddleware } from '../middleware/auth/generate-otp.middleware';
 import { verifyOtpMiddleware }   from '../middleware/auth/verify-otp.middleware';
 import { requireAuth }                     from '../middleware/auth/require-auth.middleware';
@@ -44,11 +45,10 @@ export function createAuthRouter(user: UserController, highlightRepo: IHighlight
   const migrateAnonymousHighlights = makeMigrateAnonymousHighlights(highlightRepo);
   const recordAnonymousId = makeRecordAnonymousId(referralRepo);
 
-  // N-5: 5 code emails per address per 15 min, shared by the three request routes (key rl:otp-email:<address>).
+  // N-5: 5 code emails per address per 15 min, shared by the three request routes and the
+  // wrong-code renewals in the verify middlewares (key rl:otp-email:<address>).
   const otpEmailLimit = rateLimitMiddleware({
-    keyPrefix: 'rl:otp-email',
-    windowSeconds: 900,
-    maxRequests: 5,
+    ...OTP_EMAIL_CAP,
     getKey: req => String(req.body.email ?? req.body.newEmail).toLowerCase(),
   });
 

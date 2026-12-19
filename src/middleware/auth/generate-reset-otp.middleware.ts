@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { generateOtpCode, storeOtpFor } from '../../lib/otp';
+import { clearAttempts } from '../../lib/otp-attempts';
 import { sendOtpEmail } from '../../lib/email';
 import { logger } from '../../lib/logger';
 
@@ -21,6 +22,7 @@ export async function generateResetOtpMiddleware(
   const code = generateOtpCode();
   try {
     await storeOtpFor('reset', email, code);
+    await clearAttempts('reset', email); // a new code gets a fresh 5-guess budget
     await sendOtpEmail(email, code);
     logger.info({ msg: 'Password reset OTP generated and sent', flowId: req.flowId, email });
   } catch (err) {
