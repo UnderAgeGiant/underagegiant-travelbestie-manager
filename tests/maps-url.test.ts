@@ -37,5 +37,8 @@ describe('normalizeLodgingUrl', () => {
     ['file:///etc/passwd', ''],
     ['data:text/html,x', ''],
     ['mailto:a@b.cl', ''],
+    ['booking.com:443/hotel/x', 'https://booking.com:443/hotel/x'],
+    ['hotel.cl:8080', 'https://hotel.cl:8080'],
+    ['javascript:1', 'https://javascript:1'],
   ])('normalizeLodgingUrl(%j) → %j', (input, out) => expect(normalizeLodgingUrl(input)).toBe(out));
 });

@@ -23,6 +23,7 @@ export function isGoogleMapsUrl(s: string): boolean {
 export function normalizeLodgingUrl(s: string): string {
   const t = s.trim();
   if (!t || /^https?:\/\//i.test(t)) return t;
-  if (/^[a-z][a-z0-9+.-]*:/i.test(t)) return '';   // javascript:, file:, data:, mailto: …
+  // host:port with no scheme ("hotel.cl:8080/x") is a link, not a scheme; the https:// prefix keeps it safe.
+  if (/^[a-z][a-z0-9+.-]*:/i.test(t) && !/^[^/:]+:\d+(\/|$)/.test(t)) return '';   // javascript:, file:, data:, mailto: …
   return `https://${t}`;                             // "www.booking.com/x" → https://
 }
