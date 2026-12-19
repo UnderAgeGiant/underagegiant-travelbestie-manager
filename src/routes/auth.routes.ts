@@ -15,6 +15,7 @@ import { signTokenMiddleware } from '../middleware/auth/sign-token.middleware';
 import { sendWelcomeEmailMiddleware } from '../middleware/auth/send-welcome-email.middleware';
 import { respond } from '../middleware/respond.middleware';
 import { rateLimitMiddleware }   from '../middleware/rate-limit.middleware';
+import { OTP_EMAIL_CAP }         from '../lib/otp-email-cap';
 import { generateOtpMiddleware } from '../middleware/auth/generate-otp.middleware';
 import { verifyOtpMiddleware }   from '../middleware/auth/verify-otp.middleware';
 import { requireAuth }                     from '../middleware/auth/require-auth.middleware';
@@ -44,12 +45,20 @@ export function createAuthRouter(user: UserController, highlightRepo: IHighlight
   const migrateAnonymousHighlights = makeMigrateAnonymousHighlights(highlightRepo);
   const recordAnonymousId = makeRecordAnonymousId(referralRepo);
 
+  // N-5: 5 code emails per address per 15 min, shared by the three request routes and the
+  // wrong-code renewals in the verify middlewares (key rl:otp-email:<address>).
+  const otpEmailLimit = rateLimitMiddleware({
+    ...OTP_EMAIL_CAP,
+    getKey: req => String(req.body.email ?? req.body.newEmail).toLowerCase(),
+  });
+
   router.post('/request-otp',
     rateLimitMiddleware({ keyPrefix: 'rl:req-otp', windowSeconds: 900, maxRequests: 5 }),
     validateBody(requestOtpSchema),
     verifyTurnstile,
     user.findByEmail,
     checkEmailAvailable,
+    otpEmailLimit,                      // after the "already registered" 400, so those don't use up the cap
     generateOtpMiddleware,
     logCtaEvent('cta_otp_requested'),
     respond(200)
@@ -118,6 +127,7 @@ export function createAuthRouter(user: UserController, highlightRepo: IHighlight
     validateBody(requestProfileOtpSchema),
     user.findByNewEmail,
     checkNewEmailTaken,
+    otpEmailLimit,
     generateProfileOtpMiddleware,
     respond(200),
   );
@@ -125,6 +135,7 @@ export function createAuthRouter(user: UserController, highlightRepo: IHighlight
   router.post('/request-password-reset',
     rateLimitMiddleware({ keyPrefix: 'rl:reset-otp', windowSeconds: 900, maxRequests: 5 }),
     validateBody(requestPasswordResetSchema),
+    otpEmailLimit,                      // before the lookup: known and unknown addresses get the same 429
     user.findByEmail,
     generateResetOtpMiddleware,
     respond(200),

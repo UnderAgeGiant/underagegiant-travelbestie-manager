@@ -1,4 +1,4 @@
-import { isGoogleMapsUrl } from '../src/lib/maps-url';
+import { isGoogleMapsUrl, normalizeLodgingUrl } from '../src/lib/maps-url';
 
 describe('isGoogleMapsUrl', () => {
   it.each([
@@ -22,4 +22,23 @@ describe('isGoogleMapsUrl', () => {
     'not a url',
     '',
   ])('rejects %s', url => expect(isGoogleMapsUrl(url)).toBe(false));
+});
+
+describe('normalizeLodgingUrl', () => {
+  it.each([
+    ['', ''],
+    ['   ', ''],
+    ['https://booking.com/x', 'https://booking.com/x'],
+    ['HTTP://hotel.cl', 'HTTP://hotel.cl'],
+    ['www.booking.com/x', 'https://www.booking.com/x'],
+    ['  booking.com  ', 'https://booking.com'],
+    ['javascript:alert(1)', ''],
+    ['JavaScript:alert(1)', ''],
+    ['file:///etc/passwd', ''],
+    ['data:text/html,x', ''],
+    ['mailto:a@b.cl', ''],
+    ['booking.com:443/hotel/x', 'https://booking.com:443/hotel/x'],
+    ['hotel.cl:8080', 'https://hotel.cl:8080'],
+    ['javascript:1', 'https://javascript:1'],
+  ])('normalizeLodgingUrl(%j) → %j', (input, out) => expect(normalizeLodgingUrl(input)).toBe(out));
 });

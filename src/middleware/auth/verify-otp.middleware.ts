@@ -1,6 +1,9 @@
 import { Request, Response, NextFunction } from 'express';
 import { getStoredOtpCodeFor, generateOtpCode, storeOtpFor, deleteOtpFor } from '../../lib/otp';
+import { registerFailedAttempt, clearAttempts } from '../../lib/otp-attempts';
+import { takeOtpEmailSlot } from '../../lib/otp-email-cap';
 import { sendOtpEmail } from '../../lib/email';
+import { respondError } from '../../lib/respond-error';
 import { logger } from '../../lib/logger';
 
 export async function verifyOtpMiddleware(req: Request, res: Response, next: NextFunction): Promise<void> {
@@ -16,6 +19,17 @@ export async function verifyOtpMiddleware(req: Request, res: Response, next: Nex
     }
 
     if (storedCode !== otp) {
+      if (await registerFailedAttempt('register', email)) {
+        await deleteOtpFor('register', email); // locked: no guess works until a new code is requested
+        logger.warn({ msg: 'Register OTP attempt limit reached', flowId: req.flowId, email });
+        respondError(req, res, 429, { error: 'Demasiados intentos. Solicita un nuevo código más tarde.' });
+        return;
+      }
+      if (!(await takeOtpEmailSlot(email))) {
+        // Email cap used up: keep the last code valid instead of sending another.
+        respondError(req, res, 400, { error: 'Código incorrecto. Revisa el último código que te enviamos.' });
+        return;
+      }
       // Auto-renew: discard the old code, generate and email a fresh one
       const newCode = generateOtpCode();
       await storeOtpFor('register', email, newCode);
@@ -27,6 +41,7 @@ export async function verifyOtpMiddleware(req: Request, res: Response, next: Nex
 
     // Valid — consume the code (single use)
     await deleteOtpFor('register', email);
+    await clearAttempts('register', email);
     next();
   } catch (err) {
     logger.error({ msg: 'OTP verification error', flowId: req.flowId, email, err });

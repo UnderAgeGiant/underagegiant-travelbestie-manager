@@ -1,20 +1,26 @@
 import { Request, Response, NextFunction } from 'express';
 import * as bcrypt from 'bcryptjs';
+import { respondError } from '../../lib/respond-error';
 
+/** Password and email changes both need the current password (N-4: a stolen session must not move the account). */
 export async function verifyCurrentPasswordMiddleware(
   req: Request, res: Response, next: NextFunction,
 ): Promise<void> {
-  if (!req.body.newPassword) { next(); return; }
+  if (!req.body.newPassword && !req.body.newEmail) { next(); return; }
 
   const currentPassword = req.body.currentPassword as string | undefined;
   if (!currentPassword) {
-    res.status(400).json({ error: 'Se requiere la contraseña actual para cambiarla.' });
+    respondError(req, res, 400, {
+      error: req.body.newPassword
+        ? 'Se requiere la contraseña actual para cambiarla.'
+        : 'Se requiere la contraseña actual para cambiar el correo.',
+    });
     return;
   }
 
   const match = await bcrypt.compare(currentPassword, req.foundUser!.passwordHash);
   if (!match) {
-    res.status(400).json({ error: 'La contraseña actual es incorrecta.' });
+    respondError(req, res, 400, { error: 'La contraseña actual es incorrecta.' });
     return;
   }
   next();

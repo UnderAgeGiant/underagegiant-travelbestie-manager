@@ -1,7 +1,9 @@
 import { Request, Response, NextFunction } from 'express';
 import { getStoredOtpCodeFor, generateOtpCode, storeOtpFor, deleteOtpFor } from '../../lib/otp';
 import { registerFailedAttempt, clearAttempts } from '../../lib/otp-attempts';
+import { takeOtpEmailSlot } from '../../lib/otp-email-cap';
 import { sendOtpEmail } from '../../lib/email';
+import { respondError } from '../../lib/respond-error';
 import { logger } from '../../lib/logger';
 
 export async function verifyResetOtpMiddleware(
@@ -22,10 +24,14 @@ export async function verifyResetOtpMiddleware(
       return;
     }
     if (storedCode !== otp) {
-      const locked = await registerFailedAttempt('reset', email);
-      if (locked) {
+      if (await registerFailedAttempt('reset', email)) {
+        await deleteOtpFor('reset', email); // locked: no guess works until a new code is requested
         logger.warn({ msg: 'Password reset OTP attempt limit reached', flowId: req.flowId, email });
         res.status(429).json({ error: 'Demasiados intentos. Solicita un nuevo código más tarde.' });
+        return;
+      }
+      if (!(await takeOtpEmailSlot(email))) {
+        respondError(req, res, 400, { error: 'Código incorrecto. Revisa el último código que te enviamos.' });
         return;
       }
       const newCode = generateOtpCode();
