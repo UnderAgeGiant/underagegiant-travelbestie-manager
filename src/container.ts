@@ -5,6 +5,7 @@ import { PgCommentRepository }       from './repositories/pg/pg-comment.reposito
 import { PgKarmaRepository }         from './repositories/pg/pg-karma.repository';
 import { PgKarmaPurchaseRepository } from './repositories/pg/pg-karma-purchase.repository';
 import { PgStepCommentRepository }   from './repositories/pg/pg-step-comment.repository';
+import { PgAccountRepository }       from './repositories/pg/pg-account.repository';
 import { PgStatsRepository }         from './repositories/pg/pg-stats.repository';
 import { PgFavoriteRepository }      from './repositories/pg/pg-favorite.repository';
 import { PgNotificationRepository }  from './repositories/pg/pg-notification.repository';
@@ -57,6 +58,7 @@ export const userRepo                = new PgUserRepository(pool);
 export const tripRepo                = new PgTripRepository(pool);
 export const collaboratorRepo        = new PgCollaboratorRepository(pool);
 export const commentRepo             = new PgCommentRepository(pool);
+export const accountRepo             = new PgAccountRepository(pool);
 
 export const userController          = new UserController(userRepo);
 export const tripController          = new TripController(tripRepo);

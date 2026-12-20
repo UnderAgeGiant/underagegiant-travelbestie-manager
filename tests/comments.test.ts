@@ -54,7 +54,7 @@ function buildApp() {
   app.use('/auth',     createAuthRouter(new UserController(new StubUserRepository()), new StubHighlightRepository()));
   app.use('/comments', createCommentsRouter(new CommentController(commentRepo), commentRepo, karmaRepo));
   app.use(errorHandler);
-  return { app, karmaRepo };
+  return { app, karmaRepo, commentRepo };
 }
 
 async function getToken(app: express.Express, email = 'ana@test.com'): Promise<string> {
@@ -200,5 +200,15 @@ describe('GET /comments?ids=...', () => {
     const res = await request(buildApp().app).get(`/comments?ids=${ids}`);
     expect(res.status).toBe(200);
     expect(Object.keys(res.body)).toHaveLength(50);
+  });
+});
+
+describe('GET /comments?ids= with a deleted author (F90)', () => {
+  it('returns name and username as null', async () => {
+    const { app, commentRepo } = buildApp();
+    await commentRepo.add({ attractionId: 'paris_0', userId: 'gone', name: null, username: null, text: 'Old comment', rating: 4, color: '#F472B6', date: '2026-01-01' });
+    const res = await request(app).get('/comments?ids=paris_0');
+    expect(res.status).toBe(200);
+    expect(res.body.paris_0[0]).toMatchObject({ name: null, username: null, text: 'Old comment' });
   });
 });

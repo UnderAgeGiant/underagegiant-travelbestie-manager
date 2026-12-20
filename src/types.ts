@@ -302,7 +302,7 @@ export interface MyRankings {
 export interface Comment {
   id: string;
   attractionId: string;
-  name: string;                           // taken from JWT — never from request body
+  name: string | null;                    // taken from JWT — never from request body; null = deleted author (F90)
   username?: string | null;
   text: string;
   rating: number;                         // 1–5
@@ -502,7 +502,7 @@ export interface AiPlanRequestRecord {
 export interface StepComment {
   id:         string;
   stepKey:    string;
-  authorName: string;
+  authorName: string | null;   // null = deleted author (F90)
   authorUsername?: string | null;
   text:       string;
   createdAt:  string;
