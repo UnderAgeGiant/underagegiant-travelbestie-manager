@@ -27,8 +27,7 @@ jest.mock('../src/lib/refresh-tokens', () => ({
 }));
 
 // Build an app, optionally sharing a trip repo so two apps see the same trips.
-function buildApp(karmaScore: number, tripRepo = new StubTripRepository()) {
-  const userRepo = new StubUserRepository();
+function buildApp(karmaScore: number, tripRepo = new StubTripRepository(), userRepo = new StubUserRepository()) {
   const collaboratorRepo = new StubCollaboratorRepository(userRepo, tripRepo);
   const app = express();
   app.use(express.json());
@@ -51,8 +50,9 @@ describe('POST /trips/:id/share — free sharing', () => {
     // richApp (karma=100) creates the trip; poorApp (karma=0) shares it.
     // Both use the same JWT secret so the token is valid across apps.
     const sharedRepo = new StubTripRepository();
-    const { app: richApp } = buildApp(100, sharedRepo);
-    const { app: poorApp } = buildApp(0, sharedRepo);
+    const sharedUsers = new StubUserRepository();   // trip writes check the user exists (F90)
+    const { app: richApp } = buildApp(100, sharedRepo, sharedUsers);
+    const { app: poorApp } = buildApp(0, sharedRepo, sharedUsers);
 
     const t = await token(richApp);
     const created = await request(richApp).post('/trips')

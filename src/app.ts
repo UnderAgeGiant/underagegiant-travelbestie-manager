@@ -103,7 +103,7 @@ app.use('/users',    createUsersRouter(userController, followRepo, notificationR
 app.use('/u',        createPublicProfileRouter(userController, tripRepo, followRepo, trophyRepo));
 app.use('/highlights', createHighlightsRouter(highlightRepo));
 app.use('/weather', createWeatherRouter(weatherController));
-app.use('/referrals', createReferralsRouter(referralController));
+app.use('/referrals', createReferralsRouter(referralController, userRepo));
 app.use('/fx',      createFxRouter(fxController));
 app.use('/seo',     createSeoRouter(tripController));
 app.use('/data-deletion-requests', createDataDeletionRouter());

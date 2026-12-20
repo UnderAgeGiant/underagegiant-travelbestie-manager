@@ -7,7 +7,9 @@ export function makeFavoriteList(repo: IFavoriteRepository) {
     _res: Response,
     next: NextFunction,
   ): Promise<void> {
-    req.result = await repo.list(req.user!.userId);
-    next();
+    try {
+      req.result = await repo.list(req.user!.userId);
+      next();
+    } catch (err) { next(err); }
   };
 }

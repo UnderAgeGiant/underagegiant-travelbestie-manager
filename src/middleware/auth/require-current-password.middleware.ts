@@ -10,9 +10,11 @@ export async function requireCurrentPassword(req: Request, res: Response, next: 
     respondError(req, res, 400, { error: 'Se requiere la contraseña actual para eliminar la cuenta.' });
     return;
   }
-  if (!(await bcrypt.compare(currentPassword, req.foundUser.passwordHash))) {
-    respondError(req, res, 400, { error: 'La contraseña actual es incorrecta.' });
-    return;
-  }
-  next();
+  try {
+    if (!(await bcrypt.compare(currentPassword, req.foundUser.passwordHash))) {
+      respondError(req, res, 400, { error: 'La contraseña actual es incorrecta.' });
+      return;
+    }
+    next();
+  } catch (err) { next(err); }
 }

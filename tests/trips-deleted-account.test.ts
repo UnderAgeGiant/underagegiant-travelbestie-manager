@@ -32,6 +32,17 @@ describe('trip saves from a deleted account (F90)', () => {
     expect(res.body).toEqual({ error: 'account_deleted' });
   });
 
+  it('POST /trips/:id/clone (and every other trip write) → 401 account_deleted', async () => {
+    const res = await request(build()).post('/trips/11111111-1111-4111-8111-111111111111/clone').set(auth).send({});
+    expect(res.status).toBe(401);
+    expect(res.body).toEqual({ error: 'account_deleted' });
+  });
+
+  it('reads are not checked (GET /trips stays 200, empty)', async () => {
+    const res = await request(build()).get('/trips').set(auth);
+    expect(res.status).toBe(200);
+  });
+
   it('POST /trips → 401 account_deleted', async () => {
     const res = await request(build()).post('/trips').set(auth).send({});
     expect(res.status).toBe(401);

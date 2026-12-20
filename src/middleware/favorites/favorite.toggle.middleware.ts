@@ -8,10 +8,10 @@ export function makeFavoriteToggle(repo: IFavoriteRepository) {
     _res: Response,
     next: NextFunction,
   ): Promise<void> {
-    const source = req.result as SharedTripPayload;
-    const userId = req.user!.userId;
-
-    req.result = await repo.toggle(userId, source.tripId);
-    next();
+    try {
+      const source = req.result as SharedTripPayload;
+      req.result = await repo.toggle(req.user!.userId, source.tripId);
+      next();
+    } catch (err) { next(err); }   // Express 4 drops async rejections; a stale JWT's FK error → 401 (F90)
   };
 }

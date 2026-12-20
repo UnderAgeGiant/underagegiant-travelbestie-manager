@@ -5,6 +5,8 @@ export async function hashNewPasswordMiddleware(
   req: Request, _res: Response, next: NextFunction,
 ): Promise<void> {
   if (!req.body.newPassword) { next(); return; }
-  req.newPasswordHash = await bcrypt.hash(req.body.newPassword as string, 10);
-  next();
+  try {
+    req.newPasswordHash = await bcrypt.hash(req.body.newPassword as string, 10);
+    next();
+  } catch (err) { next(err); }
 }

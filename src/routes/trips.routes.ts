@@ -80,7 +80,10 @@ export function createTripsRouter(
   const router = Router();
 
   router.use(requireAuth);
-  const rejectDeletedAccount = makeRejectDeletedAccount(userRepo);   // F90: stale JWT of a deleted account → 401
+  // F90: a stale JWT of a deleted account → 401 on every trip write (saves, clone, share, delete, collaborators…).
+  // Reads skip it: they return nothing for a deleted user anyway. Costs one PK lookup per write.
+  const rejectDeletedAccount = makeRejectDeletedAccount(userRepo);
+  router.use((req, res, next) => (req.method === 'GET' ? next() : rejectDeletedAccount(req, res, next)));
 
   const checkTripEditAccess = makeCheckTripEditAccess(collaboratorRepo);
   const checkTripEstimateAccess = makeCheckTripEditAccess(collaboratorRepo, 403);
@@ -98,7 +101,6 @@ export function createTripsRouter(
   );
 
   router.post('/',
-    rejectDeletedAccount,
     validateBody(createTripSchema),
     makeClaimFirstPlanIfAvailable(userRepo),          // F79: the first plan is free
     unlessFirstPlan(karma.requireForTrip),
@@ -132,7 +134,6 @@ export function createTripsRouter(
   );
 
   router.put('/:id',
-    rejectDeletedAccount,
     trip.findById,
     checkTripEditAccess,
     validateBody(updateTripSchema),
