@@ -557,6 +557,7 @@ declare global {
       karmaCharged?: number;       // Tokens this request spent (KarmaController.spendFor); refund handlers read it
       firstPlanClaimed?: boolean;  // F79 — set by claim-first-plan-if-available / require-first-plan-claim
       karmaEventsQuery?: { cursor: import('./lib/karma-events-cursor').KarmaEventsCursor | null; limit: number };
+      returningUser?: boolean;   // F90: set by detect-returning-user.middleware.ts at register
       accountDeletion?: import('./repositories/interfaces/account.repository').AccountDeletionResult;   // F90: set by delete-account.middleware.ts
       feedQuery?: { cursor: import('./lib/feed-cursor').FeedCursor | null; limit: number };
     }

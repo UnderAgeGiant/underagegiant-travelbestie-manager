@@ -36,8 +36,9 @@ export class StubUserRepository implements IUserRepository {
     }
   }
 
-  async create(data: { name: string; email: string; passwordHash: string }): Promise<User> {
-    const user: User = { id: randomUUID(), ...data, email: data.email.toLowerCase(), countryOfResidence: null, homePlace: null, username: null, firstPlanUsedAt: null, createdAt: new Date().toISOString() };
+  async create(data: { name: string; email: string; passwordHash: string; returning?: boolean }): Promise<User> {
+    const { returning, ...rest } = data;
+    const user: User = { id: randomUUID(), ...rest, email: data.email.toLowerCase(), countryOfResidence: null, homePlace: null, username: null, firstPlanUsedAt: returning ? new Date().toISOString() : null, createdAt: new Date().toISOString() };
     this.byEmail.set(user.email, user);
     this.byId.set(user.id, user);
     return user;

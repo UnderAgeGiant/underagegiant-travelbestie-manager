@@ -1,7 +1,8 @@
 import { User, Place } from '../../types';
 
 export interface IUserRepository {
-  create(data: { name: string; email: string; passwordHash: string }): Promise<User>;
+  /** returning (F90): a deleted account's email → karma 0 and the free first plan already used. */
+  create(data: { name: string; email: string; passwordHash: string; returning?: boolean }): Promise<User>;
   findByEmail(email: string): Promise<User | null>;
   findById(id: string): Promise<User | null>;
   findByUsername(username: string): Promise<User | null>;

@@ -46,6 +46,7 @@ import { verifyDeleteOtpMiddleware }       from '../middleware/auth/verify-delet
 import { makeDeleteAccount, invalidateDeletedUserSessions } from '../middleware/auth/delete-account.middleware';
 import { makeNotifyOwnershipTransferred }  from '../middleware/notifications/notify-ownership-transferred.middleware';
 import { deletePosthogPerson }             from '../lib/posthog-person';
+import { makeDetectReturningUser }         from '../middleware/auth/detect-returning-user.middleware';
 
 // referralRepo (F81) is optional so older test call sites keep working; without it nothing is attributed or recorded.
 // accountRepo (F90) likewise: without it the two deletion routes are not mounted.
@@ -82,11 +83,13 @@ export function createAuthRouter(
     validateBody(registerSchema),
     user.findByEmail,
     checkEmailAvailable,
+    makeDetectReturningUser(accountRepo),
     verifyOtpMiddleware,
     hashPasswordMiddleware,
     user.create,
     sendWelcomeEmailMiddleware,
     signTokenMiddleware,
+    (req, _res, next) => { if (req.returningUser) req.result = { ...(req.result as object), returningUser: true }; next(); },
     makeAttachReferral(referralRepo),   // before recordAnonymousId: the new user's own id is not the referrer's
     recordAnonymousId,
     migrateAnonymousHighlights,

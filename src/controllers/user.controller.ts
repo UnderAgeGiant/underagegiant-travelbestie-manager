@@ -9,7 +9,7 @@ export class UserController {
   create = async (req: Request, _res: Response, next: NextFunction): Promise<void> => {
     try {
       const { name, email, passwordHash } = req.body as { name: string; email: string; passwordHash: string };
-      req.foundUser = await this.users.create({ name, email, passwordHash });
+      req.foundUser = await this.users.create({ name, email, passwordHash, returning: req.returningUser });
       next();
     } catch (err) { next(err); }
   };
