@@ -3,7 +3,7 @@ import { redis } from './redis';
 
 const OTP_TTL_SECONDS = 300; // 5 minutes
 
-export type OtpScope = 'register' | 'profile' | 'reset';
+export type OtpScope = 'register' | 'profile' | 'reset' | 'delete';
 
 function otpKeyFor(scope: OtpScope, email: string): string {
   return `otp:${scope}:${email.toLowerCase()}`;
