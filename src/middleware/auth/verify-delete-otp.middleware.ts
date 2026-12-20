@@ -30,7 +30,7 @@ export async function verifyDeleteOtpMiddleware(req: Request, res: Response, nex
       }
       const newCode = generateOtpCode();
       await storeOtpFor('delete', email, newCode);
-      await sendOtpEmail(email, newCode);
+      await sendOtpEmail(email, newCode, 'delete');
       logger.info({ msg: 'Delete OTP mismatch — renewed and sent', flowId: req.flowId, userId: req.foundUser!.id });
       respondError(req, res, 400, { error: 'Código incorrecto. Se ha enviado un nuevo código a tu correo.' });
       return;

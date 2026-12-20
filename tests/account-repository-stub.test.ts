@@ -11,7 +11,7 @@ describe('StubAccountRepository', () => {
 
   it('returns the configured result', async () => {
     const repo = new StubAccountRepository();
-    repo.result = { transferred: [{ tripId: 't1', title: 'Roma', newOwnerId: 'u2' }], tripsDeleted: 3 };
+    repo.result = { transferred: [{ tripId: 't1', title: 'Roma', newOwnerId: 'u2' }], tripsDeleted: 3, sharedTrips: [] };
     expect(await repo.deleteAccount('u1', 'h')).toEqual(repo.result);
   });
 });

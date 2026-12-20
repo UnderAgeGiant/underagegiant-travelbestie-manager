@@ -786,7 +786,7 @@ function santiagoMonth(): string {
 export class StubAccountRepository implements IAccountRepository {
   calls: { userId: string; emailHmac: string }[] = [];
   hmacs = new Set<string>();
-  result: AccountDeletionResult = { transferred: [], tripsDeleted: 0 };
+  result: AccountDeletionResult = { transferred: [], tripsDeleted: 0, sharedTrips: [] };
   error: Error | null = null;
 
   async deleteAccount(userId: string, emailHmac: string): Promise<AccountDeletionResult> {

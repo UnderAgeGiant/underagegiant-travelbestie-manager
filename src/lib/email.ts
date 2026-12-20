@@ -45,9 +45,26 @@ function loadCollaboratorInviteTemplate(inviterName: string, tripTitle: string):
   return fill(html, { inviter_name: inviterName, trip_title: tripTitle });
 }
 
-function loadOtpTemplate(otpCode: string): string {
+/** Copy per OTP use. 'delete' (F90) names the action, so a leaked password doesn't pass as a routine code. */
+const OTP_COPY = {
+  verify: {
+    subject: 'Tu código de verificación de Tripilove',
+    intro:   '¡Hola! 👋 Ingresa este código en la pantalla donde lo pediste:',
+    footer:  'Si no pediste este código, puedes ignorar este mensaje con tranquilidad — nadie podrá usarlo sin acceso a tu correo.',
+    text:    'Si no lo pediste, ignora este mensaje.',
+  },
+  delete: {
+    subject: 'Tu código para eliminar tu cuenta de Tripilove',
+    intro:   'Pediste eliminar tu cuenta de Tripilove. Ingresa este código para confirmarlo. La eliminación es definitiva:',
+    footer:  'Si no fuiste tú, no ingreses este código y cambia tu contraseña: alguien la conoce.',
+    text:    'Este código sirve para eliminar tu cuenta de Tripilove, de forma definitiva.\n\nSi no fuiste tú, no lo ingreses y cambia tu contraseña: alguien la conoce.',
+  },
+} as const;
+export type OtpPurpose = keyof typeof OTP_COPY;
+
+function loadOtpTemplate(otpCode: string, purpose: OtpPurpose): string {
   const html = fs.readFileSync(OTP_TEMPLATE_PATH, 'utf-8');
-  return fill(html, { otp_code: otpCode });
+  return fill(html, { otp_code: otpCode, otp_intro: OTP_COPY[purpose].intro, otp_footer: OTP_COPY[purpose].footer });
 }
 
 function loadKarmaTemplate(
@@ -94,16 +111,17 @@ export async function sendKarmaConfirmationEmail(
   logger.info({ msg: 'karma confirmation email sent', email: toEmail, karmaAmount });
 }
 
-export async function sendOtpEmail(toEmail: string, otpCode: string): Promise<void> {
+export async function sendOtpEmail(toEmail: string, otpCode: string, purpose: OtpPurpose = 'verify'): Promise<void> {
   const transporter = createTransport();
-  const html = loadOtpTemplate(otpCode);
+  const copy = OTP_COPY[purpose];
+  const html = loadOtpTemplate(otpCode, purpose);
   await transporter.sendMail({
     from: process.env.EMAIL_FROM ?? process.env.EMAIL_USER,
     to:   toEmail,
-    subject: 'Tu código de verificación de Tripilove',
+    subject: copy.subject,
     html,
     text: `Tu código de verificación de Tripilove es: ${otpCode}\n\nCaduca en 5 minutos. Nunca compartas este código con nadie.\n\n`
-      + 'Si no lo pediste, ignora este mensaje.\n\nTripilove · https://tripilove.com',
+      + `${copy.text}\n\nTripilove · https://tripilove.com`,
   });
   logger.info({ msg: 'OTP email sent', email: toEmail });
 }

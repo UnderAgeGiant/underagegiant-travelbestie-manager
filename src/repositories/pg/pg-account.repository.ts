@@ -10,6 +10,14 @@ export class PgAccountRepository implements IAccountRepository {
       await client.query('BEGIN');
       // FOR UPDATE can't sit on DISTINCT ON, so lock the owned trips first.
       await client.query('SELECT trip_id FROM trips WHERE owner_id = $1 FOR UPDATE', [userId]);
+      // Shared trips (transferred or about to cascade): their public caches are evicted after commit.
+      const { rows: shared } = await client.query(
+        `SELECT t.share_id, array_remove(array_agg(DISTINCT s.city_id), NULL) AS city_ids
+         FROM trips t LEFT JOIN trip_stops s ON s.trip_id = t.trip_id
+         WHERE t.owner_id = $1 AND t.share_id IS NOT NULL
+         GROUP BY t.trip_id, t.share_id`,
+        [userId],
+      );
       const { rows } = await client.query(
         `SELECT DISTINCT ON (t.trip_id) t.trip_id, t.title, c.user_id AS new_owner_id
          FROM trips t JOIN trip_collaborators c ON c.trip_id = t.trip_id AND c.accepted_at IS NOT NULL
@@ -33,7 +41,10 @@ export class PgAccountRepository implements IAccountRepository {
       const { rows: [{ n }] } = await client.query('SELECT count(*)::int AS n FROM trips WHERE owner_id = $1', [userId]);
       await client.query('DELETE FROM users WHERE user_id = $1', [userId]);
       await client.query('COMMIT');
-      return { transferred, tripsDeleted: n as number };
+      return {
+        transferred, tripsDeleted: n as number,
+        sharedTrips: shared.map((r) => ({ shareId: r.share_id as string, cityIds: r.city_ids as string[] })),
+      };
     } catch (err) {
       await client.query('ROLLBACK').catch(() => undefined);
       throw err;

@@ -10,6 +10,8 @@ import { signToken } from '../src/lib/jwt';
 import { hashDeletedEmail } from '../src/lib/deleted-email';
 import { logger } from '../src/lib/logger';
 import { User } from '../src/types';
+import { seoSharedCacheKey, seoCityPlansCacheKey, SEO_SITEMAP_CACHE_KEY } from '../src/lib/seo';
+import { feedFirstPageCacheKey } from '../src/controllers/trip.controller';
 
 jest.mock('../src/middleware/auth/decrypt-payload.middleware', () => ({
   decryptPayloadMiddleware: (_req: any, _res: any, next: any) => next(),
@@ -27,7 +29,7 @@ jest.mock('../src/lib/redis', () => {
     redis: {
       get:    jest.fn(async (k: string) => store.get(k) ?? null),
       set:    jest.fn(async (k: string, v: string) => { store.set(k, v); return 'OK'; }),
-      del:    jest.fn(async (k: string) => (store.delete(k) ? 1 : 0)),
+      del:    jest.fn(async (...ks: string[]) => ks.filter(k => store.delete(k)).length),
       incr:   jest.fn(async (k: string) => { const n = Number(store.get(k) ?? 0) + 1; store.set(k, String(n)); return n; }),
       expire: jest.fn(async () => 1),
       on:     jest.fn(),
@@ -86,7 +88,7 @@ describe('POST /auth/request-delete-otp', () => {
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ message: 'Te enviamos un código a tu correo para confirmar la eliminación.' });
     expect(storedCode()).toMatch(/^\d{6}$/);
-    expect(mockSendOtpEmail).toHaveBeenCalledWith(EMAIL, storedCode());
+    expect(mockSendOtpEmail).toHaveBeenCalledWith(EMAIL, storedCode(), 'delete');
   });
 
   it('answers 401 account_deleted for a JWT whose user is gone', async () => {
@@ -127,7 +129,7 @@ describe('POST /auth/delete-account', () => {
     expect(res.status).toBe(400);
     expect(res.body.error).toBe('Código incorrecto. Se ha enviado un nuevo código a tu correo.');
     const renewed = storedCode();
-    expect(mockSendOtpEmail).toHaveBeenCalledWith(EMAIL, renewed);
+    expect(mockSendOtpEmail).toHaveBeenCalledWith(EMAIL, renewed, 'delete');
 
     if (renewed !== '111111') {
       expect((await del(app, { currentPassword: 'Secret123', otp: '111111' })).status).toBe(400);
@@ -149,7 +151,7 @@ describe('POST /auth/delete-account', () => {
 
   it('deletes, logs out everywhere, notifies new owners and logs the CTA without the email', async () => {
     const { app, accountRepo, notificationRepo } = build();
-    accountRepo.result = { transferred: [{ tripId: 'trip-1', title: 'Roma', newOwnerId: 'bob' }], tripsDeleted: 2 };
+    accountRepo.result = { transferred: [{ tripId: 'trip-1', title: 'Roma', newOwnerId: 'bob' }], tripsDeleted: 2, sharedTrips: [] };
     const info = jest.spyOn(logger, 'info');
     seedCode('123456');
 
@@ -171,10 +173,20 @@ describe('POST /auth/delete-account', () => {
     info.mockRestore();
   });
 
+  it('evicts the public caches that still list the deleted user\'s shared trips', async () => {
+    const { app, accountRepo } = build();
+    accountRepo.result = { transferred: [], tripsDeleted: 1, sharedTrips: [{ shareId: 'sh1', cityIds: ['paris', 'rome'] }] };
+    const keys = [seoSharedCacheKey('sh1'), seoCityPlansCacheKey('paris'), seoCityPlansCacheKey('rome'), feedFirstPageCacheKey(), SEO_SITEMAP_CACHE_KEY];
+    for (const k of keys) store.set(k, 'cached');
+    seedCode('123456');
+    expect((await del(app, { currentPassword: 'Secret123', otp: '123456' })).status).toBe(204);
+    expect(keys.filter(k => store.has(k))).toEqual([]);
+  });
+
   it('answers 500 and changes nothing else when the transaction fails', async () => {
     const { app, accountRepo, notificationRepo } = build();
     accountRepo.error = new Error('db down');
-    accountRepo.result = { transferred: [{ tripId: 'trip-1', title: 'Roma', newOwnerId: 'bob' }], tripsDeleted: 0 };
+    accountRepo.result = { transferred: [{ tripId: 'trip-1', title: 'Roma', newOwnerId: 'bob' }], tripsDeleted: 0, sharedTrips: [] };
     seedCode('123456');
     const res = await del(app, { currentPassword: 'Secret123', otp: '123456' });
     expect(res.status).toBe(500);

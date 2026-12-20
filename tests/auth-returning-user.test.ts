@@ -7,6 +7,7 @@ import { createAuthRouter } from '../src/routes/auth.routes';
 import { errorHandler } from '../src/middleware/error.middleware';
 import { hashDeletedEmail } from '../src/lib/deleted-email';
 import { logger } from '../src/lib/logger';
+import { sendWelcomeEmail } from '../src/lib/email';
 
 jest.mock('../src/lib/refresh-tokens', () => ({
   REFRESH_TTL:            86400,
@@ -33,6 +34,7 @@ let accounts: StubAccountRepository;
 let app: express.Express;
 
 beforeEach(() => {
+  (sendWelcomeEmail as jest.Mock).mockClear();
   users = new StubUserRepository();
   referrals = new StubReferralRepository(users);
   accounts = new StubAccountRepository();
@@ -60,6 +62,7 @@ describe('POST /auth/register — returning user (F90)', () => {
     expect(res.body.user.firstPlanAvailable).toBe(false);
     expect(create).toHaveBeenCalledWith(expect.objectContaining({ returning: true }));
     expect(referrals.rows.size).toBe(0);
+    expect(sendWelcomeEmail).not.toHaveBeenCalled();   // its copy promises the welcome Token
   });
 
   it('a fresh email gets the normal welcome', async () => {
@@ -67,6 +70,7 @@ describe('POST /auth/register — returning user (F90)', () => {
     expect(res.status).toBe(201);
     expect(res.body).not.toHaveProperty('returningUser');
     expect(res.body.user.firstPlanAvailable).toBe(true);
+    expect(sendWelcomeEmail).toHaveBeenCalledWith('new@mail.com', 'Ana');
   });
 
   it('fails open when the lookup throws', async () => {

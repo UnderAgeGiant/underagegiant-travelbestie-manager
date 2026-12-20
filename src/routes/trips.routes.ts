@@ -10,6 +10,7 @@ import { TrophyRecorder } from '../lib/trophy-recorder';
 import { makeRecordTrophy } from '../middleware/trophies/record-trophy.middleware';
 import { exportTarget, publishTarget } from '../middleware/trophies/trophy-targets';
 import { requireAuth } from '../middleware/auth/require-auth.middleware';
+import { makeRejectDeletedAccount } from '../middleware/auth/reject-deleted-account.middleware';
 import { validateBody } from '../middleware/validate-body.middleware';
 import { createTripSchema, updateTripSchema } from '../schemas/trip.schemas';
 import { inviteCollaboratorSchema } from '../schemas/collaborator.schemas';
@@ -79,6 +80,7 @@ export function createTripsRouter(
   const router = Router();
 
   router.use(requireAuth);
+  const rejectDeletedAccount = makeRejectDeletedAccount(userRepo);   // F90: stale JWT of a deleted account → 401
 
   const checkTripEditAccess = makeCheckTripEditAccess(collaboratorRepo);
   const checkTripEstimateAccess = makeCheckTripEditAccess(collaboratorRepo, 403);
@@ -96,6 +98,7 @@ export function createTripsRouter(
   );
 
   router.post('/',
+    rejectDeletedAccount,
     validateBody(createTripSchema),
     makeClaimFirstPlanIfAvailable(userRepo),          // F79: the first plan is free
     unlessFirstPlan(karma.requireForTrip),
@@ -129,6 +132,7 @@ export function createTripsRouter(
   );
 
   router.put('/:id',
+    rejectDeletedAccount,
     trip.findById,
     checkTripEditAccess,
     validateBody(updateTripSchema),

@@ -47,6 +47,7 @@ import { makeDeleteAccount, invalidateDeletedUserSessions } from '../middleware/
 import { makeNotifyOwnershipTransferred }  from '../middleware/notifications/notify-ownership-transferred.middleware';
 import { deletePosthogPerson }             from '../lib/posthog-person';
 import { makeDetectReturningUser }         from '../middleware/auth/detect-returning-user.middleware';
+import { evictDeletedAccountCaches }       from '../middleware/auth/evict-deleted-account-caches.middleware';
 
 // referralRepo (F81) is optional so older test call sites keep working; without it nothing is attributed or recorded.
 // accountRepo (F90) likewise: without it the two deletion routes are not mounted.
@@ -212,6 +213,7 @@ export function createAuthRouter(
       verifyDeleteOtpMiddleware,
       makeDeleteAccount(accountRepo),
       invalidateDeletedUserSessions,
+      evictDeletedAccountCaches,
       revokeRefreshTokenMiddleware,
       makeNotifyOwnershipTransferred(notificationRepo),
       logCtaEvent('cta_account_deleted', req => ({
