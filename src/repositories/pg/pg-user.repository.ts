@@ -7,12 +7,12 @@ const INITIAL_KARMA = 10;
 export class PgUserRepository implements IUserRepository {
   constructor(private readonly pool: Pool) {}
 
-  async create(data: { name: string; email: string; passwordHash: string }): Promise<User> {
+  async create(data: { name: string; email: string; passwordHash: string; returning?: boolean }): Promise<User> {
     const { rows: [row] } = await this.pool.query(
-      `INSERT INTO users (name, email, password_hash, karma)
-       VALUES ($1, LOWER($2), $3, $4)
+      `INSERT INTO users (name, email, password_hash, karma, first_plan_used_at)
+       VALUES ($1, LOWER($2), $3, $4, CASE WHEN $5::boolean THEN now() END)
        RETURNING user_id, name, email, password_hash, country_of_residence, home_place, username, first_plan_used_at, created_at`,
-      [data.name, data.email, data.passwordHash, INITIAL_KARMA],
+      [data.name, data.email, data.passwordHash, data.returning ? 0 : INITIAL_KARMA, !!data.returning],
     );
     return mapUser(row);
   }

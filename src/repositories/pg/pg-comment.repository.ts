@@ -35,7 +35,7 @@ export class PgCommentRepository implements ICommentRepository {
     const { rows } = await this.pool.query(
       `SELECT ac.comment_id, ac.attraction_id, u.name, u.username, ac.text, ac.rating, ac.color, ac.created_at
        FROM attraction_comments ac
-       JOIN users u ON u.user_id = ac.user_id
+       LEFT JOIN users u ON u.user_id = ac.user_id
        WHERE ac.attraction_id = ANY($1::text[])
        ORDER BY ac.attraction_id, ac.created_at DESC`,
       [ids],
@@ -62,7 +62,7 @@ export class PgCommentRepository implements ICommentRepository {
     return {
       id: r.comment_id as string,
       attractionId: r.attraction_id as string,
-      name: r.name as string,
+      name: (r.name as string | null) ?? null,
       username: (r.username as string | null) ?? null,
       text: r.text as string,
       rating: r.rating as number,

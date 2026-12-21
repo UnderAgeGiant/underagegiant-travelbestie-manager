@@ -35,6 +35,7 @@ describe('validateProductionSecrets (B-5)', () => {
     process.env.NODE_ENV = 'production';
     process.env.JWT_SECRET = 'a-strong-unique-secret-value';
     process.env.RSA_PRIVATE_KEY = '-----BEGIN PRIVATE KEY-----...';
+    process.env.DELETED_EMAIL_PEPPER = 'pepper';
     expect(() => validateProductionSecrets()).not.toThrow();
   });
 });

@@ -25,6 +25,10 @@ export const requestProfileOtpSchema = z.object({ newEmail: email });
 
 export const requestPasswordResetSchema = z.object({ email });
 
+// F90: both fields optional here so the middlewares answer with the contract's own copy (§1.10/§1.11).
+export const requestDeleteOtpSchema = z.object({ currentPassword: z.string().max(200).optional() });
+export const deleteAccountSchema = z.object({ currentPassword: z.string().max(200).optional(), otp: otp.optional() });
+
 export const resetPasswordSchema = z.object({ email, otp, newPassword: password });
 
 // Profile update: every field optional, but at least one must be present.

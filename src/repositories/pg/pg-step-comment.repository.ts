@@ -19,7 +19,7 @@ export class PgStepCommentRepository implements IStepCommentRepository {
       map[key].push({
         id:         r.id          as string,
         stepKey:    key,
-        authorName: r.author_name as string,
+        authorName: (r.author_name as string | null) ?? null,
         authorUsername: (r.author_username as string | null) ?? null,
         text:       r.text        as string,
         createdAt:  (r.created_at as Date).toISOString(),

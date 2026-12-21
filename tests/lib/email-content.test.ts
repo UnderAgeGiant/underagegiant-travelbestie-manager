@@ -72,6 +72,18 @@ describe('email content: links and OTP copy', () => {
     }
   });
 
+  it('account-deletion code says what it is for and what to do if it was not you', async () => {
+    await sendOtpEmail('a@b.cl', '654321', 'delete');
+    const m = mockSendMail.mock.calls[0][0];
+    expect(m.subject).toBe('Tu código para eliminar tu cuenta de Tripilove');
+    for (const part of [m.html, m.text]) {
+      expect(part).toContain('654321');
+      expect(part).toMatch(/eliminar tu cuenta/);
+      expect(part).toMatch(/cambia tu contraseña/);
+    }
+    expect(m.html).not.toMatch(/\{[a-z_]+\}/);
+  });
+
   it('OTP copy fits sign-up, email change and password reset', async () => {
     await sendOtpEmail('a@b.cl', '1');
     expect(mockSendMail.mock.calls[0][0].html).not.toMatch(/registrarte|activar tu cuenta|creaste una cuenta/);

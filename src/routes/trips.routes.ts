@@ -10,6 +10,7 @@ import { TrophyRecorder } from '../lib/trophy-recorder';
 import { makeRecordTrophy } from '../middleware/trophies/record-trophy.middleware';
 import { exportTarget, publishTarget } from '../middleware/trophies/trophy-targets';
 import { requireAuth } from '../middleware/auth/require-auth.middleware';
+import { makeRejectDeletedAccount } from '../middleware/auth/reject-deleted-account.middleware';
 import { validateBody } from '../middleware/validate-body.middleware';
 import { createTripSchema, updateTripSchema } from '../schemas/trip.schemas';
 import { inviteCollaboratorSchema } from '../schemas/collaborator.schemas';
@@ -79,6 +80,10 @@ export function createTripsRouter(
   const router = Router();
 
   router.use(requireAuth);
+  // F90: a stale JWT of a deleted account → 401 on every trip write (saves, clone, share, delete, collaborators…).
+  // Reads skip it: they return nothing for a deleted user anyway. Costs one PK lookup per write.
+  const rejectDeletedAccount = makeRejectDeletedAccount(userRepo);
+  router.use((req, res, next) => (req.method === 'GET' ? next() : rejectDeletedAccount(req, res, next)));
 
   const checkTripEditAccess = makeCheckTripEditAccess(collaboratorRepo);
   const checkTripEstimateAccess = makeCheckTripEditAccess(collaboratorRepo, 403);

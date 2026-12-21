@@ -6,7 +6,7 @@ import { decryptPayloadMiddleware } from '../middleware/auth/decrypt-payload.mid
 import { validateBody } from '../middleware/validate-body.middleware';
 import {
   requestOtpSchema, registerSchema, loginSchema, requestProfileOtpSchema,
-  requestPasswordResetSchema, resetPasswordSchema, profileSchema,
+  requestPasswordResetSchema, resetPasswordSchema, profileSchema, requestDeleteOtpSchema, deleteAccountSchema,
 } from '../schemas/auth.schemas';
 import { checkEmailAvailable } from '../middleware/auth/check-email-available.middleware';
 import { hashPasswordMiddleware } from '../middleware/auth/hash-password.middleware';
@@ -38,9 +38,22 @@ import { rejectTakenUsername }             from '../middleware/auth/reject-taken
 import { IReferralRepository }             from '../repositories/interfaces/referral.repository';
 import { makeAttachReferral }              from '../middleware/referrals/attach-referral.middleware';
 import { makeRecordAnonymousId }           from '../middleware/referrals/record-anonymous-id.middleware';
+import { IAccountRepository }              from '../repositories/interfaces/account.repository';
+import { INotificationRepository }         from '../repositories/interfaces/notification.repository';
+import { requireCurrentPassword }          from '../middleware/auth/require-current-password.middleware';
+import { generateDeleteOtpMiddleware }     from '../middleware/auth/generate-delete-otp.middleware';
+import { verifyDeleteOtpMiddleware }       from '../middleware/auth/verify-delete-otp.middleware';
+import { makeDeleteAccount, invalidateDeletedUserSessions } from '../middleware/auth/delete-account.middleware';
+import { makeNotifyOwnershipTransferred }  from '../middleware/notifications/notify-ownership-transferred.middleware';
+import { makeDetectReturningUser }         from '../middleware/auth/detect-returning-user.middleware';
+import { evictDeletedAccountCaches }       from '../middleware/auth/evict-deleted-account-caches.middleware';
 
 // referralRepo (F81) is optional so older test call sites keep working; without it nothing is attributed or recorded.
-export function createAuthRouter(user: UserController, highlightRepo: IHighlightRepository, referralRepo?: IReferralRepository): Router {
+// accountRepo (F90) likewise: without it the two deletion routes are not mounted.
+export function createAuthRouter(
+  user: UserController, highlightRepo: IHighlightRepository, referralRepo?: IReferralRepository,
+  accountRepo?: IAccountRepository, notificationRepo?: INotificationRepository,
+): Router {
   const router = Router();
   const migrateAnonymousHighlights = makeMigrateAnonymousHighlights(highlightRepo);
   const recordAnonymousId = makeRecordAnonymousId(referralRepo);
@@ -70,11 +83,13 @@ export function createAuthRouter(user: UserController, highlightRepo: IHighlight
     validateBody(registerSchema),
     user.findByEmail,
     checkEmailAvailable,
+    makeDetectReturningUser(accountRepo),
     verifyOtpMiddleware,
     hashPasswordMiddleware,
     user.create,
     sendWelcomeEmailMiddleware,
     signTokenMiddleware,
+    (req, _res, next) => { if (req.returningUser) req.result = { ...(req.result as object), returningUser: true }; next(); },
     makeAttachReferral(referralRepo),   // before recordAnonymousId: the new user's own id is not the referrer's
     recordAnonymousId,
     migrateAnonymousHighlights,
@@ -170,6 +185,43 @@ export function createAuthRouter(user: UserController, highlightRepo: IHighlight
     invalidateSessionsMiddleware,
     respond(200),
   );
+
+  if (accountRepo) {
+    // F90: the account's own address, read after requireCurrentPassword so a wrong password never uses the cap.
+    const accountEmailLimit = rateLimitMiddleware({ ...OTP_EMAIL_CAP, getKey: req => req.foundUser!.email.toLowerCase() });
+
+    router.post('/request-delete-otp',
+      requireAuth,
+      rateLimitMiddleware({ keyPrefix: 'rl:delete-otp', windowSeconds: 900, maxRequests: 5, getKey: req => req.user!.userId }),
+      decryptPayloadMiddleware,
+      validateBody(requestDeleteOtpSchema),
+      user.findById,
+      requireCurrentPassword,
+      accountEmailLimit,
+      generateDeleteOtpMiddleware,
+      respond(200),
+    );
+
+    router.post('/delete-account',
+      requireAuth,
+      rateLimitMiddleware({ keyPrefix: 'rl:delete-account', windowSeconds: 900, maxRequests: 10, getKey: req => req.user!.userId }),
+      decryptPayloadMiddleware,
+      validateBody(deleteAccountSchema),
+      user.findById,
+      requireCurrentPassword,
+      verifyDeleteOtpMiddleware,
+      makeDeleteAccount(accountRepo),
+      invalidateDeletedUserSessions,
+      evictDeletedAccountCaches,
+      revokeRefreshTokenMiddleware,
+      makeNotifyOwnershipTransferred(notificationRepo),
+      logCtaEvent('cta_account_deleted', req => ({
+        tripsTransferred: req.accountDeletion!.transferred.length,
+        tripsDeleted: req.accountDeletion!.tripsDeleted,
+      })),
+      respond(204),
+    );
+  }
 
   return router;
 }

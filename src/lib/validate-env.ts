@@ -14,4 +14,8 @@ export function validateProductionSecrets(): void {
   if (!rsa || rsa.trim() === '') {
     throw new Error('FATAL: RSA_PRIVATE_KEY must be set in production to decrypt credentials.');
   }
+
+  if (!process.env.DELETED_EMAIL_PEPPER) {
+    throw new Error('FATAL: DELETED_EMAIL_PEPPER must be set in production (F90 returning-user check).');
+  }
 }

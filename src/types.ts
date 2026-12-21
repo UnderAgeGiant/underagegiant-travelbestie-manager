@@ -233,7 +233,7 @@ export interface FavoritedTrip extends SharedTripPayload {
  * frontend change is needed. Also the hook for a future per-type mute.
  */
 export type NotificationType = 'comment' | 'favorite' | 'clone' | 'purchase' | 'collaborator_invite' | 'collaborator_accepted' | 'ai_plan_ready' | 'ai_plan_failed' | 'trophy' | 'new_follower'
-  | 'referral_reward' | 'referral_cap' | 'referral_same_browser';
+  | 'referral_reward' | 'referral_cap' | 'referral_same_browser' | 'ownership_transferred';
 
 /** F81: where the referred visitor came from, and how a referral settled (contracts §19). */
 export type ReferralChannel = 'link' | 'shared_plan' | 'card';
@@ -302,7 +302,7 @@ export interface MyRankings {
 export interface Comment {
   id: string;
   attractionId: string;
-  name: string;                           // taken from JWT — never from request body
+  name: string | null;                    // taken from JWT — never from request body; null = deleted author (F90)
   username?: string | null;
   text: string;
   rating: number;                         // 1–5
@@ -502,7 +502,7 @@ export interface AiPlanRequestRecord {
 export interface StepComment {
   id:         string;
   stepKey:    string;
-  authorName: string;
+  authorName: string | null;   // null = deleted author (F90)
   authorUsername?: string | null;
   text:       string;
   createdAt:  string;
@@ -557,6 +557,8 @@ declare global {
       karmaCharged?: number;       // Tokens this request spent (KarmaController.spendFor); refund handlers read it
       firstPlanClaimed?: boolean;  // F79 — set by claim-first-plan-if-available / require-first-plan-claim
       karmaEventsQuery?: { cursor: import('./lib/karma-events-cursor').KarmaEventsCursor | null; limit: number };
+      returningUser?: boolean;   // F90: set by detect-returning-user.middleware.ts at register
+      accountDeletion?: import('./repositories/interfaces/account.repository').AccountDeletionResult;   // F90: set by delete-account.middleware.ts
       feedQuery?: { cursor: import('./lib/feed-cursor').FeedCursor | null; limit: number };
     }
   }

@@ -12,7 +12,7 @@ import type { ReferralChannel } from '../../types';
 export function makeAttachReferral(repo?: IReferralRepository): RequestHandler {
   return async (req: Request, _res: Response, next: NextFunction): Promise<void> => {
     const code = req.body.referralCode as string | undefined;
-    if (!repo || !code) return next();
+    if (!repo || !code || req.returningUser) return next();   // F90: a returning user earns nobody a reward
     const channel: ReferralChannel = req.body.referralChannel ?? 'link';
     try {
       const attached = await repo.attach(req.foundUser!.id, code, channel, readAnonymousId(req));

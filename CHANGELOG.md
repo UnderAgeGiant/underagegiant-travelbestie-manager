@@ -4,6 +4,7 @@ One line per PR merged to `main` (which Vercel deploys to production), newest fi
 **Every PR adds its own line** under the current month's heading (create the heading if it is missing), in the form `- <PR title> (#<number>)`.
 
 ## 2026-12
+- feat(auth): self-service account deletion (#113)
 - fix(security): email change password, OTP caps, lodging link scheme (#112)
 - fix(email): plain-text parts, plain subjects, escaped values and real links (#111)
 - feat(data-deletion): data deletion request route (#110)

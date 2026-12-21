@@ -13,7 +13,7 @@ import {
   companionController,
   collaboratorController, collaboratorRepo, userRepo, tripRepo,
   highlightRepo, aiPlanRequestRepo, weatherController, fxController, trophyRecorder, trophyRepo, rankingController, gameController,
-  followRepo, priceEstimateRepo, referralRepo, referralController,
+  followRepo, priceEstimateRepo, referralRepo, referralController, accountRepo,
 } from './container';
 import { createAuthRouter }            from './routes/auth.routes';
 import { createReferralsRouter }       from './routes/referrals.routes';
@@ -81,7 +81,7 @@ if (process.env.NODE_ENV !== 'production') {
   app.get('/api-docs.json', (_req, res) => res.json(swaggerSpec));
 }
 
-app.use('/auth',       createAuthRouter(userController, highlightRepo, referralRepo));
+app.use('/auth',       createAuthRouter(userController, highlightRepo, referralRepo, accountRepo, notificationRepo));
 app.use('/shared',     createSharedRouter(tripController, karmaController, favoriteRepository, notificationRepo, trophyRecorder, userRepo, referralRepo));
 app.use('/favorites',  createFavoritesRouter(favoriteRepository));
 app.use('/shared/:shareId/comments',
@@ -103,7 +103,7 @@ app.use('/users',    createUsersRouter(userController, followRepo, notificationR
 app.use('/u',        createPublicProfileRouter(userController, tripRepo, followRepo, trophyRepo));
 app.use('/highlights', createHighlightsRouter(highlightRepo));
 app.use('/weather', createWeatherRouter(weatherController));
-app.use('/referrals', createReferralsRouter(referralController));
+app.use('/referrals', createReferralsRouter(referralController, userRepo));
 app.use('/fx',      createFxRouter(fxController));
 app.use('/seo',     createSeoRouter(tripController));
 app.use('/data-deletion-requests', createDataDeletionRouter());

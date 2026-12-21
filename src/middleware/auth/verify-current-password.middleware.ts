@@ -18,10 +18,11 @@ export async function verifyCurrentPasswordMiddleware(
     return;
   }
 
-  const match = await bcrypt.compare(currentPassword, req.foundUser!.passwordHash);
-  if (!match) {
-    respondError(req, res, 400, { error: 'La contraseña actual es incorrecta.' });
-    return;
-  }
-  next();
+  try {
+    if (!(await bcrypt.compare(currentPassword, req.foundUser!.passwordHash))) {
+      respondError(req, res, 400, { error: 'La contraseña actual es incorrecta.' });
+      return;
+    }
+    next();
+  } catch (err) { next(err); }
 }

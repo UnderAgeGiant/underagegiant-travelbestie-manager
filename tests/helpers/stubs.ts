@@ -21,6 +21,7 @@ import { IFollowRepository } from '../../src/repositories/interfaces/follow.repo
 import { IRankingRepository } from '../../src/repositories/interfaces/ranking.repository';
 import { IGameRepository } from '../../src/repositories/interfaces/game.repository';
 import { IReferralRepository } from '../../src/repositories/interfaces/referral.repository';
+import { IAccountRepository, AccountDeletionResult } from '../../src/repositories/interfaces/account.repository';
 import { generateReferralCode, REFERRAL_REWARD, REFERRAL_MONTHLY_CAP } from '../../src/lib/referrals';
 
 export class StubUserRepository implements IUserRepository {
@@ -35,8 +36,9 @@ export class StubUserRepository implements IUserRepository {
     }
   }
 
-  async create(data: { name: string; email: string; passwordHash: string }): Promise<User> {
-    const user: User = { id: randomUUID(), ...data, email: data.email.toLowerCase(), countryOfResidence: null, homePlace: null, username: null, firstPlanUsedAt: null, createdAt: new Date().toISOString() };
+  async create(data: { name: string; email: string; passwordHash: string; returning?: boolean }): Promise<User> {
+    const { returning, ...rest } = data;
+    const user: User = { id: randomUUID(), ...rest, email: data.email.toLowerCase(), countryOfResidence: null, homePlace: null, username: null, firstPlanUsedAt: returning ? new Date().toISOString() : null, createdAt: new Date().toISOString() };
     this.byEmail.set(user.email, user);
     this.byId.set(user.id, user);
     return user;
@@ -778,4 +780,23 @@ export class StubReferralRepository implements IReferralRepository {
 /** 'YYYY-MM' of now in America/Santiago. */
 function santiagoMonth(): string {
   return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Santiago' }).slice(0, 7);
+}
+
+/** F90: records deleteAccount calls; the hmac set backs isDeletedEmail. */
+export class StubAccountRepository implements IAccountRepository {
+  calls: { userId: string; emailHmac: string }[] = [];
+  hmacs = new Set<string>();
+  result: AccountDeletionResult = { transferred: [], tripsDeleted: 0, sharedTrips: [] };
+  error: Error | null = null;
+
+  async deleteAccount(userId: string, emailHmac: string): Promise<AccountDeletionResult> {
+    this.calls.push({ userId, emailHmac });
+    if (this.error) throw this.error;
+    this.hmacs.add(emailHmac);
+    return this.result;
+  }
+
+  async isDeletedEmail(emailHmac: string): Promise<boolean> {
+    return this.hmacs.has(emailHmac);
+  }
 }
