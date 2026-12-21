@@ -42,11 +42,19 @@ export async function validateAndRotate(
   const currentVersion = await getSessionVersion(userId);
   if (storedVersion !== currentVersion) return null; // password was changed
 
-  await redis.del(`refresh:${hash}`);
+  // Two requests can both get here with the same token (app resume + timer, two tabs): the GET
+  // above isn't a lock. Each writes its own new key first, then claims the rotation with SET NX.
+  // The loser drops its key and hands back the winner's token, so the session never forks into
+  // two live tokens. The winner's key exists before its claim, so the loser always resolves it.
   const newRaw  = generateRefreshToken();
   const newHash = hashToken(newRaw);
   await redis.set(`refresh:${newHash}`, `${userId}|${currentVersion}|${kind}`, 'EX', ttlFor(kind));
-  await redis.set(`rotated:${hash}`, newRaw, 'EX', ROTATION_GRACE_TTL);
+  const claimed = await redis.set(`rotated:${hash}`, newRaw, 'EX', ROTATION_GRACE_TTL, 'NX');
+  if (!claimed) {
+    await redis.del(`refresh:${newHash}`);
+    return resolveRecentlyRotated(hash);
+  }
+  await redis.del(`refresh:${hash}`);
   return { userId, newRaw, kind };
 }
 

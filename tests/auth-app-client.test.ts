@@ -1,12 +1,19 @@
 // F28 B1: app clients (X-Client: app) get a 30-day refresh token in the JSON body, never a cookie.
 // Runs the real refresh-tokens lib over an in-memory Redis so TTLs, kinds and rotation are real.
+// Every op yields a macrotask first, so two concurrent requests really interleave (as with a
+// networked Redis) instead of running one after the other. set() honours a trailing 'NX'.
 const store = new Map<string, string>();
+const tick = () => new Promise(r => setImmediate(r));
 jest.mock('../src/lib/redis', () => ({
   redis: {
-    get:  jest.fn(async (k: string) => store.get(k) ?? null),
-    set:  jest.fn(async (k: string, v: string) => { store.set(k, v); return 'OK'; }),
-    del:  jest.fn(async (k: string) => (store.delete(k) ? 1 : 0)),
-    incr: jest.fn(async (k: string) => { const n = Number(store.get(k) ?? 0) + 1; store.set(k, String(n)); return n; }),
+    get:  jest.fn(async (k: string) => { await tick(); return store.get(k) ?? null; }),
+    set:  jest.fn(async (k: string, v: string, ...opts: unknown[]) => {
+      await tick();
+      if (opts.includes('NX') && store.has(k)) return null;
+      store.set(k, v); return 'OK';
+    }),
+    del:  jest.fn(async (k: string) => { await tick(); return store.delete(k) ? 1 : 0; }),
+    incr: jest.fn(async (k: string) => { await tick(); const n = Number(store.get(k) ?? 0) + 1; store.set(k, String(n)); return n; }),
   },
 }));
 jest.mock('../src/middleware/auth/decrypt-payload.middleware', () => ({
@@ -123,6 +130,9 @@ describe('POST /auth/refresh (app)', () => {
     expect(b.status).toBe(200);
     expect(a.body.refreshToken).toBe(b.body.refreshToken);
     expect(store.get(`refresh:${hashToken(a.body.refreshToken)}`)).toMatch(/\|app$/);
+    // No orphan: exactly one live app refresh key, the shared new one (register's web token aside).
+    const appKeys = [...store].filter(([k, v]) => k.startsWith('refresh:') && v.endsWith('|app')).map(([k]) => k);
+    expect(appKeys).toEqual([`refresh:${hashToken(a.body.refreshToken)}`]);
   });
 });
 

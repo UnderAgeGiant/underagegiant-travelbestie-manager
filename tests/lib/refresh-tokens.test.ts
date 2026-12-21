@@ -68,7 +68,7 @@ describe('validateAndRotate', () => {
       .mockResolvedValueOnce(null);            // session_version key → '0'
     const result = await validateAndRotate('valid-token');
     const oldHash = hashToken('valid-token');
-    expect(r.set).toHaveBeenCalledWith(`rotated:${oldHash}`, result!.newRaw, 'EX', 10);
+    expect(r.set).toHaveBeenCalledWith(`rotated:${oldHash}`, result!.newRaw, 'EX', 10, 'NX');
   });
 
   it('resolves a concurrent request racing a just-rotated token to the same new token (multi-tab race)', async () => {
@@ -126,6 +126,25 @@ describe('app sessions (F28)', () => {
     const newRaw = 'c'.repeat(64);
     r.get.mockResolvedValueOnce(null).mockResolvedValueOnce(newRaw).mockResolvedValueOnce(`${USER_ID}|0|app`);
     expect(await validateAndRotate('raced-app')).toEqual({ userId: USER_ID, newRaw, kind: 'app' });
+  });
+});
+
+describe('rotation claim (parallel refresh of one token)', () => {
+  it('the loser of the SET NX claim deletes its own new key and returns the winner\'s token', async () => {
+    const winnerRaw = 'e'.repeat(64);
+    r.get
+      .mockResolvedValueOnce(`${USER_ID}|0|app`)    // token key: still there (both read it)
+      .mockResolvedValueOnce(null)                    // session_version → '0'
+      .mockResolvedValueOnce(winnerRaw)               // rotated:{oldHash} → winner's token
+      .mockResolvedValueOnce(`${USER_ID}|0|app`);     // refresh:{hash(winner)} live
+    r.set
+      .mockResolvedValueOnce('OK')                    // own refresh:{newHash}
+      .mockResolvedValueOnce(null);                   // rotated NX: already claimed
+    const result = await validateAndRotate('raced-token');
+    expect(result).toEqual({ userId: USER_ID, newRaw: winnerRaw, kind: 'app' });
+    const ownKey = r.set.mock.calls[0][0] as string;
+    expect(r.del).toHaveBeenCalledWith(ownKey);
+    expect(r.del).not.toHaveBeenCalledWith(`refresh:${hashToken('raced-token')}`);
   });
 });
 
