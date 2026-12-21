@@ -9,7 +9,7 @@ import {
   karmaController, karmaPurchaseController, karmaPurchaseRepo,
   mercadopagoController,
   aiController, stepCommentController, stepCommentRepo, karmaRepo, pool,
-  statsController, favoriteRepository, notificationRepo,
+  statsController, favoriteRepository, notificationRepo, pushDeviceRepo,
   companionController,
   collaboratorController, collaboratorRepo, userRepo, tripRepo,
   highlightRepo, aiPlanRequestRepo, weatherController, fxController, trophyRecorder, trophyRepo, rankingController, gameController,
@@ -33,6 +33,7 @@ import { createFxRouter }               from './routes/fx.routes';
 import { createSeoRouter }             from './routes/seo.routes';
 import { createDataDeletionRouter }    from './routes/data-deletion.routes';
 import { createAppRouter }             from './routes/app.routes';
+import { createPushRouter }            from './routes/push.routes';
 import { createTrophiesRouter }        from './routes/trophies.routes';
 import { createRankingsRouter }       from './routes/rankings.routes';
 import { createGameRouter }           from './routes/game.routes';
@@ -109,6 +110,7 @@ app.use('/fx',      createFxRouter(fxController));
 app.use('/seo',     createSeoRouter(tripController));
 app.use('/data-deletion-requests', createDataDeletionRouter());
 app.use('/app',     createAppRouter());
+app.use('/push',    createPushRouter(pushDeviceRepo));
 
 app.use(notFound);
 app.use(errorHandler);

@@ -9,6 +9,8 @@ import { PgAccountRepository }       from './repositories/pg/pg-account.reposito
 import { PgStatsRepository }         from './repositories/pg/pg-stats.repository';
 import { PgFavoriteRepository }      from './repositories/pg/pg-favorite.repository';
 import { PgNotificationRepository }  from './repositories/pg/pg-notification.repository';
+import { PgPushDeviceRepository }    from './repositories/pg/pg-push-device.repository';
+import { PushingNotificationRepository } from './repositories/pushing-notification.repository';
 import { PgCollaboratorRepository }  from './repositories/pg/pg-collaborator.repository';
 import { PgAiPlanRequestRepository }  from './repositories/pg/pg-ai-plan-request.repository';
 import { PgHighlightRepository }     from './repositories/pg/pg-highlight.repository';
@@ -40,7 +42,9 @@ export { pool };
 
 export const favoriteRepository      = new PgFavoriteRepository(pool);
 export const highlightRepo           = new PgHighlightRepository(pool);
-export const notificationRepo        = new PgNotificationRepository(pool);
+export const pushDeviceRepo          = new PgPushDeviceRepository(pool);
+// F28: every stored notification is also pushed to the user's devices (FCM).
+export const notificationRepo        = new PushingNotificationRepository(new PgNotificationRepository(pool), pushDeviceRepo);
 export const aiPlanRequestRepo       = new PgAiPlanRequestRepository(pool);
 export const karmaRepo               = new PgKarmaRepository(pool);
 export const karmaPurchaseRepo       = new PgKarmaPurchaseRepository(pool);
