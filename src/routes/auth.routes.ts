@@ -45,7 +45,6 @@ import { generateDeleteOtpMiddleware }     from '../middleware/auth/generate-del
 import { verifyDeleteOtpMiddleware }       from '../middleware/auth/verify-delete-otp.middleware';
 import { makeDeleteAccount, invalidateDeletedUserSessions } from '../middleware/auth/delete-account.middleware';
 import { makeNotifyOwnershipTransferred }  from '../middleware/notifications/notify-ownership-transferred.middleware';
-import { deletePosthogPerson }             from '../lib/posthog-person';
 import { makeDetectReturningUser }         from '../middleware/auth/detect-returning-user.middleware';
 import { evictDeletedAccountCaches }       from '../middleware/auth/evict-deleted-account-caches.middleware';
 
@@ -220,7 +219,6 @@ export function createAuthRouter(
         tripsTransferred: req.accountDeletion!.transferred.length,
         tripsDeleted: req.accountDeletion!.tripsDeleted,
       })),
-      (req, _res, next) => { deletePosthogPerson(req.foundUser!.id); next(); },
       respond(204),
     );
   }
