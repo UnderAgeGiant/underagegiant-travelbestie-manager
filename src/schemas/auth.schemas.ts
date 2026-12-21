@@ -27,7 +27,8 @@ export const requestPasswordResetSchema = z.object({ email });
 
 // F90: both fields optional here so the middlewares answer with the contract's own copy (§1.10/§1.11).
 export const requestDeleteOtpSchema = z.object({ currentPassword: z.string().max(200).optional() });
-export const deleteAccountSchema = z.object({ currentPassword: z.string().max(200).optional(), otp: otp.optional() });
+// refreshToken: the app's body refresh token (X-Client: app), revoked after the delete (F28).
+export const deleteAccountSchema = z.object({ currentPassword: z.string().max(200).optional(), otp: otp.optional(), refreshToken: z.string().max(256).optional() });
 
 export const resetPasswordSchema = z.object({ email, otp, newPassword: password });
 

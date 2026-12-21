@@ -25,7 +25,7 @@ describe('issueRefreshToken', () => {
     expect(raw).toMatch(/^[0-9a-f]{64}$/);
     expect(r.set).toHaveBeenCalledWith(
       expect.stringMatching(/^refresh:[0-9a-f]{64}$/),
-      `${USER_ID}|0`,
+      `${USER_ID}|0|web`,
       'EX',
       86400,
     );
@@ -56,7 +56,7 @@ describe('validateAndRotate', () => {
     expect(r.del).toHaveBeenCalledTimes(1);
     expect(r.set).toHaveBeenCalledWith(
       expect.stringMatching(/^refresh:[0-9a-f]{64}$/),
-      `${USER_ID}|0`,
+      `${USER_ID}|0|web`,
       'EX',
       86400,
     );
@@ -79,7 +79,7 @@ describe('validateAndRotate', () => {
       .mockResolvedValueOnce(newRaw)                 // rotated:{oldHash} → newRaw
       .mockResolvedValueOnce(`${USER_ID}|0`);        // refresh:{hash(newRaw)} still active
     const result = await validateAndRotate('raced-old-token');
-    expect(result).toEqual({ userId: USER_ID, newRaw });
+    expect(result).toEqual({ userId: USER_ID, newRaw, kind: 'web' });
     expect(r.get).toHaveBeenNthCalledWith(2, `rotated:${oldHash}`);
     expect(r.get).toHaveBeenNthCalledWith(3, `refresh:${hashToken(newRaw)}`);
   });
@@ -98,6 +98,34 @@ describe('validateAndRotate', () => {
       .mockResolvedValueOnce(null)   // token key: not found
       .mockResolvedValueOnce(null);  // rotated:{hash}: not found either
     expect(await validateAndRotate('never-issued')).toBeNull();
+  });
+});
+
+describe('app sessions (F28)', () => {
+  it('issues an app token with a 30-day TTL', async () => {
+    r.get.mockResolvedValue(null);
+    await issueRefreshToken(USER_ID, 'app');
+    expect(r.set).toHaveBeenCalledWith(expect.stringMatching(/^refresh:/), `${USER_ID}|0|app`, 'EX', 2592000);
+  });
+
+  it('rotating an app token keeps kind app and the 30-day TTL', async () => {
+    r.get.mockResolvedValueOnce(`${USER_ID}|0|app`).mockResolvedValueOnce(null);
+    const result = await validateAndRotate('app-token');
+    expect(result!.kind).toBe('app');
+    expect(r.set).toHaveBeenCalledWith(expect.stringMatching(/^refresh:/), `${USER_ID}|0|app`, 'EX', 2592000);
+  });
+
+  it('a legacy two-part value reads as web and rotates with the 1-day TTL', async () => {
+    r.get.mockResolvedValueOnce(`${USER_ID}|0`).mockResolvedValueOnce(null);
+    const result = await validateAndRotate('legacy-token');
+    expect(result!.kind).toBe('web');
+    expect(r.set).toHaveBeenCalledWith(expect.stringMatching(/^refresh:/), `${USER_ID}|0|web`, 'EX', 86400);
+  });
+
+  it('a raced app token resolves with kind app', async () => {
+    const newRaw = 'c'.repeat(64);
+    r.get.mockResolvedValueOnce(null).mockResolvedValueOnce(newRaw).mockResolvedValueOnce(`${USER_ID}|0|app`);
+    expect(await validateAndRotate('raced-app')).toEqual({ userId: USER_ID, newRaw, kind: 'app' });
   });
 });
 

@@ -1,7 +1,11 @@
 import { redis } from './redis';
 import { generateRefreshToken, hashToken } from './tokens';
+import type { SessionKind } from './client-kind';
 
-export const REFRESH_TTL = 86400; // 1 day in seconds
+export const REFRESH_TTL = 86400; // 1 day in seconds (web, cookie)
+export const REFRESH_TTL_APP = 2592000; // 30 days in seconds (app, body token, F28)
+
+const ttlFor = (kind: SessionKind): number => (kind === 'app' ? REFRESH_TTL_APP : REFRESH_TTL);
 
 // Window during which a just-rotated token still resolves to its replacement
 // instead of failing. Multiple tabs share one refresh cookie; if two of them
@@ -10,17 +14,18 @@ export const REFRESH_TTL = 86400; // 1 day in seconds
 // (see validateAndRotate below).
 const ROTATION_GRACE_TTL = 10; // seconds
 
-export async function issueRefreshToken(userId: string): Promise<string> {
+// Stored value: `<userId>|<sessionVersion>|<kind>`. Legacy two-part values read as 'web'.
+export async function issueRefreshToken(userId: string, kind: SessionKind = 'web'): Promise<string> {
   const raw     = generateRefreshToken();
   const hash    = hashToken(raw);
   const version = await getSessionVersion(userId);
-  await redis.set(`refresh:${hash}`, `${userId}|${version}`, 'EX', REFRESH_TTL);
+  await redis.set(`refresh:${hash}`, `${userId}|${version}|${kind}`, 'EX', ttlFor(kind));
   return raw;
 }
 
 export async function validateAndRotate(
   rawToken: string,
-): Promise<{ userId: string; newRaw: string } | null> {
+): Promise<{ userId: string; newRaw: string; kind: SessionKind } | null> {
   const hash  = hashToken(rawToken);
   const value = await redis.get(`refresh:${hash}`);
 
@@ -32,25 +37,26 @@ export async function validateAndRotate(
     return resolveRecentlyRotated(hash);
   }
 
-  const [userId, storedVersion] = value.split('|');
+  const [userId, storedVersion, storedKind] = value.split('|');
+  const kind: SessionKind = storedKind === 'app' ? 'app' : 'web';
   const currentVersion = await getSessionVersion(userId);
   if (storedVersion !== currentVersion) return null; // password was changed
 
   await redis.del(`refresh:${hash}`);
   const newRaw  = generateRefreshToken();
   const newHash = hashToken(newRaw);
-  await redis.set(`refresh:${newHash}`, `${userId}|${currentVersion}`, 'EX', REFRESH_TTL);
+  await redis.set(`refresh:${newHash}`, `${userId}|${currentVersion}|${kind}`, 'EX', ttlFor(kind));
   await redis.set(`rotated:${hash}`, newRaw, 'EX', ROTATION_GRACE_TTL);
-  return { userId, newRaw };
+  return { userId, newRaw, kind };
 }
 
-async function resolveRecentlyRotated(oldHash: string): Promise<{ userId: string; newRaw: string } | null> {
+async function resolveRecentlyRotated(oldHash: string): Promise<{ userId: string; newRaw: string; kind: SessionKind } | null> {
   const newRaw = await redis.get(`rotated:${oldHash}`);
   if (!newRaw) return null;
   const newValue = await redis.get(`refresh:${hashToken(newRaw)}`);
   if (!newValue) return null; // superseded token was since revoked/logged out
-  const [userId] = newValue.split('|');
-  return { userId, newRaw };
+  const [userId, , storedKind] = newValue.split('|');
+  return { userId, newRaw, kind: storedKind === 'app' ? 'app' : 'web' };
 }
 
 export async function revokeRefreshToken(rawToken: string): Promise<void> {

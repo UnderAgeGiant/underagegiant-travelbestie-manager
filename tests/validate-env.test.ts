@@ -36,6 +36,31 @@ describe('validateProductionSecrets (B-5)', () => {
     process.env.JWT_SECRET = 'a-strong-unique-secret-value';
     process.env.RSA_PRIVATE_KEY = '-----BEGIN PRIVATE KEY-----...';
     process.env.DELETED_EMAIL_PEPPER = 'pepper';
+    process.env.FRONTEND_ORIGIN = 'https://www.tripilove.com';
     expect(() => validateProductionSecrets()).not.toThrow();
+  });
+
+  describe('FRONTEND_ORIGIN (F28)', () => {
+    beforeEach(() => {
+      process.env.NODE_ENV = 'production';
+      process.env.JWT_SECRET = 'a-strong-unique-secret-value';
+      process.env.RSA_PRIVATE_KEY = 'x';
+      process.env.DELETED_EMAIL_PEPPER = 'pepper';
+    });
+
+    it('accepts the Capacitor origins as extra entries next to a real one', () => {
+      process.env.FRONTEND_ORIGIN = 'https://www.tripilove.com,capacitor://localhost,https://localhost';
+      expect(() => validateProductionSecrets()).not.toThrow();
+    });
+
+    it('throws when every origin is local', () => {
+      process.env.FRONTEND_ORIGIN = 'capacitor://localhost,https://localhost,http://localhost:4200';
+      expect(() => validateProductionSecrets()).toThrow(/FRONTEND_ORIGIN/);
+    });
+
+    it('throws when unset', () => {
+      delete process.env.FRONTEND_ORIGIN;
+      expect(() => validateProductionSecrets()).toThrow(/FRONTEND_ORIGIN/);
+    });
   });
 });

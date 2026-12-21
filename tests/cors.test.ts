@@ -17,6 +17,17 @@ describe('CORS preflight caching', () => {
   });
 });
 
+describe('CORS request headers', () => {
+  it('allows X-Client on a preflight from an allowed origin (F28 app auth path)', async () => {
+    const res = await request(app)
+      .options('/auth/refresh')
+      .set('Origin', 'http://localhost:4200')
+      .set('Access-Control-Request-Method', 'POST')
+      .set('Access-Control-Request-Headers', 'content-type,x-client');
+    expect(res.headers['access-control-allow-headers']).toMatch(/x-client/i);
+  });
+});
+
 describe('CORS exposed headers', () => {
   it('exposes ETag to the browser on cross-origin responses (weather caching)', async () => {
     const res = await request(app).get('/health').set('Origin', 'http://localhost:4200');
