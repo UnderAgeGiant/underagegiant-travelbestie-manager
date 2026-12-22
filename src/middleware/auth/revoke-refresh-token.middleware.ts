@@ -1,14 +1,14 @@
 import { Request, Response, NextFunction } from 'express';
 import { revokeRefreshToken } from '../../lib/refresh-tokens';
 import { logger } from '../../lib/logger';
-import { REFRESH_COOKIE, clearRefreshCookie } from '../../lib/refresh-cookie';
+import { clearRefreshCookie, readRefreshToken } from '../../lib/refresh-cookie';
 
 export async function revokeRefreshTokenMiddleware(
   req: Request,
   res: Response,
   next: NextFunction,
 ): Promise<void> {
-  const raw = req.cookies?.[REFRESH_COOKIE] as string | undefined;
+  const raw = readRefreshToken(req); // the body token for the app, the cookie for the web
   if (raw) {
     try {
       await revokeRefreshToken(raw);

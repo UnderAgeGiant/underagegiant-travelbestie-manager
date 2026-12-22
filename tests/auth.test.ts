@@ -147,7 +147,7 @@ describe('POST /auth/refresh', () => {
     const b64 = regRes.body.token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
     const userId = JSON.parse(Buffer.from(b64, 'base64').toString()).userId;
 
-    mockValidateAndRotate.mockResolvedValueOnce({ userId, newRaw: 'rotated-raw-token' });
+    mockValidateAndRotate.mockResolvedValueOnce({ userId, newRaw: 'rotated-raw-token', kind: 'web' });
 
     const res = await request(app).post('/auth/refresh')
       .set('Cookie', 'tb_refresh_token=valid-token-here-xx');

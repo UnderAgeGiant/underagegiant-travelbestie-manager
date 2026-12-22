@@ -18,4 +18,16 @@ export function validateProductionSecrets(): void {
   if (!process.env.DELETED_EMAIL_PEPPER) {
     throw new Error('FATAL: DELETED_EMAIL_PEPPER must be set in production (F90 returning-user check).');
   }
+
+  // The Capacitor app's origins (capacitor://localhost on iOS, https://localhost on Android) are
+  // allowed as extra entries, but the web origin must be there too, and first (MercadoPago back_urls
+  // and web-push links use the first entry).
+  const origins = (process.env.FRONTEND_ORIGIN ?? '').split(',').map(o => o.trim()).filter(Boolean);
+  if (origins.length === 0 || isLocalOrigin(origins[0])) {
+    throw new Error('FATAL: FRONTEND_ORIGIN must start with the public web origin in production.');
+  }
+}
+
+function isLocalOrigin(origin: string): boolean {
+  try { return ['localhost', '127.0.0.1'].includes(new URL(origin).hostname); } catch { return true; }
 }

@@ -22,6 +22,7 @@ import { IRankingRepository } from '../../src/repositories/interfaces/ranking.re
 import { IGameRepository } from '../../src/repositories/interfaces/game.repository';
 import { IReferralRepository } from '../../src/repositories/interfaces/referral.repository';
 import { IAccountRepository, AccountDeletionResult } from '../../src/repositories/interfaces/account.repository';
+import { IPushDeviceRepository, PushPlatform } from '../../src/repositories/interfaces/push-device.repository';
 import { generateReferralCode, REFERRAL_REWARD, REFERRAL_MONTHLY_CAP } from '../../src/lib/referrals';
 
 export class StubUserRepository implements IUserRepository {
@@ -507,6 +508,26 @@ export class StubNotificationRepository implements INotificationRepository {
   async setMuted(userId: string, muted: boolean): Promise<void> {
     if (muted) this.mutedUsers.add(userId);
     else this.mutedUsers.delete(userId);
+  }
+}
+
+export class StubPushDeviceRepository implements IPushDeviceRepository {
+  devices = new Map<string, { userId: string; platform: PushPlatform }>();
+
+  async upsert(token: string, userId: string, platform: PushPlatform): Promise<void> {
+    this.devices.set(token, { userId, platform });
+  }
+
+  async remove(token: string, userId: string): Promise<void> {
+    if (this.devices.get(token)?.userId === userId) this.devices.delete(token);
+  }
+
+  async listTokens(userId: string): Promise<string[]> {
+    return [...this.devices].filter(([, d]) => d.userId === userId).map(([t]) => t);
+  }
+
+  async removeTokens(tokens: string[]): Promise<void> {
+    for (const t of tokens) this.devices.delete(t);
   }
 }
 

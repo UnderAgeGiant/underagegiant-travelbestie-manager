@@ -173,6 +173,17 @@ describe('POST /auth/delete-account', () => {
     info.mockRestore();
   });
 
+  it('revokes the app body refresh token (X-Client: app, F28)', async () => {
+    const { app } = build();
+    const { hashToken } = await import('../src/lib/tokens');
+    const raw = 'd'.repeat(64);
+    store.set(`refresh:${hashToken(raw)}`, `${USER_ID}|0|app`);
+    seedCode('123456');
+    const res = await del(app, { currentPassword: 'Secret123', otp: '123456', refreshToken: raw }).set('X-Client', 'app');
+    expect(res.status).toBe(204);
+    expect(store.has(`refresh:${hashToken(raw)}`)).toBe(false);
+  });
+
   it('evicts the public caches that still list the deleted user\'s shared trips', async () => {
     const { app, accountRepo } = build();
     accountRepo.result = { transferred: [], tripsDeleted: 1, sharedTrips: [{ shareId: 'sh1', cityIds: ['paris', 'rome'] }] };
