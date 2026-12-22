@@ -40,10 +40,11 @@ export async function createMpPreference(
       currency_id: 'CLP',
     }],
     external_reference: purchaseRef,
+    // Not `/` or `/shared/*`: the Android app claims those paths and would swallow the return.
     back_urls: {
-      success: `${origin}/?mp_purchase=${purchaseRef}&mp_status=success`,
-      failure: `${origin}/?mp_purchase=${purchaseRef}&mp_status=failure`,
-      pending: `${origin}/?mp_purchase=${purchaseRef}&mp_status=pending`,
+      success: `${origin}/karma-history?mp_purchase=${purchaseRef}&mp_status=success`,
+      failure: `${origin}/karma-history?mp_purchase=${purchaseRef}&mp_status=failure`,
+      pending: `${origin}/karma-history?mp_purchase=${purchaseRef}&mp_status=pending`,
     },
   };
   if (!isLocalOrigin(origin)) body['auto_return'] = 'approved';

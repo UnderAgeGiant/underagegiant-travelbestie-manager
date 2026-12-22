@@ -84,9 +84,9 @@ describe('createMpPreference', () => {
     const body = JSON.parse(opts.body);
     expect(body.external_reference).toBe('mp_abc-123');
     expect(body.items[0]).toMatchObject({ quantity: 1, unit_price: 3600, currency_id: 'CLP' });
-    expect(body.back_urls.success).toBe('https://app.example.com/?mp_purchase=mp_abc-123&mp_status=success');
-    expect(body.back_urls.failure).toBe('https://app.example.com/?mp_purchase=mp_abc-123&mp_status=failure');
-    expect(body.back_urls.pending).toBe('https://app.example.com/?mp_purchase=mp_abc-123&mp_status=pending');
+    expect(body.back_urls.success).toBe('https://app.example.com/karma-history?mp_purchase=mp_abc-123&mp_status=success');
+    expect(body.back_urls.failure).toBe('https://app.example.com/karma-history?mp_purchase=mp_abc-123&mp_status=failure');
+    expect(body.back_urls.pending).toBe('https://app.example.com/karma-history?mp_purchase=mp_abc-123&mp_status=pending');
     // auto_return is only valid when back_urls point at a real, public domain —
     // MercadoPago rejects it outright for localhost (see the 'omits auto_return...' test below).
     expect(body.auto_return).toBe('approved');
@@ -107,7 +107,7 @@ describe('createMpPreference', () => {
     const body = JSON.parse(opts.body);
     // back_urls still get built (harmless — the webhook, not the browser redirect,
     // is what actually completes the purchase) but auto_return must be absent.
-    expect(body.back_urls.success).toBe('http://localhost:4200/?mp_purchase=mp_abc-123&mp_status=success');
+    expect(body.back_urls.success).toBe('http://localhost:4200/karma-history?mp_purchase=mp_abc-123&mp_status=success');
     expect(body.auto_return).toBeUndefined();
   });
 
