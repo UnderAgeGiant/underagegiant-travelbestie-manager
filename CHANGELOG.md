@@ -4,7 +4,7 @@ One line per PR merged to `main` (which Vercel deploys to production), newest fi
 **Every PR adds its own line** under the current month's heading (create the heading if it is missing), in the form `- <PR title> (#<number>)`.
 
 ## 2026-12
-- feat(data): Carretera Austral towns in registries and cost tables
+- feat(data): Carretera Austral towns in registries and cost tables (#116)
 - fix(payments): MercadoPago returns to /karma-history (#115)
 - feat(app): app-token auth, min version and FCM push (#114)
 - feat(auth): self-service account deletion (#113)
